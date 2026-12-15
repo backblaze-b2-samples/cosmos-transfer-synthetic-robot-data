@@ -1,6 +1,6 @@
 """Run progress persisted while a run works: stage start time and clip i of N.
 
-On a GPU, Generating takes about 10 minutes per clip; the run page reads these
+On a GPU, Generating takes about 20 minutes per clip; the run page reads these
 fields (polling run.json) to show elapsed time and which clip is being made.
 """
 

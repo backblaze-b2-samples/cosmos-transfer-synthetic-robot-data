@@ -43,17 +43,22 @@ releases/<dataset>/v1/_SUCCESS.json     SHA-256 of every object in the release
 
 Each MP4 also carries `synthetic=true`, `ai_generated=true` and its `run_id`, `clip_id` and `seed` as container tags.
 
-**GPU reference run** (measured before the build on the fixture clip below, all guardrails on, trial preset: guidance 3, 35 steps, seed 2025, edge threshold `medium`):
+**GPU reference run** (measured on 2026-12-15 on the fixture clip below, all guardrails on, trial preset: guidance 3, 35 steps, seed 2025, edge threshold `medium`):
 
 | Item | Result |
 |---|---|
-| Hardware | NVIDIA A100 80 GB PCIe, 12 vCPU, 120 GB RAM, Ubuntu 22.04, driver 580.95.05 |
+| Hardware | NVIDIA A100 80GB PCIe, 12 vCPU, 120 GB RAM, Ubuntu 22.04, driver 580.95.05 |
+| Setup | `pnpm gpu:setup` took 3 min 48 s on a fresh host (toolchain installed beforehand) |
 | Code / model | cosmos-transfer2.5 `45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` (v1.5.4), Cosmos-Transfer2.5-2B `b67b64abda3801a9aceddbff2bdb86126c06db74` |
 | Input / output | 640x480, 30 fps, 121 frames, 4.03 s (input resolution kept) |
 | Peak GPU memory | 59,969 MiB of 81,920 MiB (`nvidia-smi`, 500 ms sampling) |
-| Generation time | 35 steps at about 14.7 s/step (about 8.6 min); 1,336 s wall time including the first model download and load |
+| Generation time | 1,093.95 s for the whole Cosmos subprocess: model and guardrail load plus 35 sampling steps (sampling alone is about 8.6 min in an earlier measurement at about 14.7 s/step) |
+| Run wall time | 1,180.1 s for one clip: staging, control, generation and upload |
+| Cost per clip | about $0.79 on a $2.397/h host (1,180.1 s of run wall time) |
 
 `pnpm test:live:gpu` repeats this measurement on your host and writes it to `.local/gpu-validation.json`.
+
+On the same host, replaying that clip reproduced it closely but not bit-for-bit: the replay run completed with the guardrail passed, the video stream hash differed, and the mean absolute pixel difference was 0.68 on a 0-255 scale. A release of the run published and verified against B2 (`ok: true`, 3 objects checked).
 
 ## Why Backblaze B2
 
@@ -73,7 +78,7 @@ pnpm fixtures:fetch
 pnpm dev
 ```
 
-Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip (the prompt and seed come pre-filled), and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a 4 s 640x480 clip takes about 10 minutes on an A100 (see [Limits](#limits)).
+Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip (the prompt and seed come pre-filled), and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a 4 s 640x480 clip takes about 20 minutes on an A100 (see [Limits](#limits)).
 
 The step-by-step main workflow, from a fresh clone to a verified release, is in [docs/walkthrough.md](docs/walkthrough.md).
 
@@ -86,7 +91,7 @@ Use it when a small set of real robot captures has to become a larger training s
 ## Limits
 
 - The generation preset is fixed: edge threshold `medium`, control weight 1.0, guidance 3, 35 steps, 93-frame chunks, input resolution kept. It was measured on one 4 s 640x480 fixture clip.
-- The "about 10 minutes per clip on an A100" figure holds for that clip size. Longer or larger clips take proportionally longer and need more GPU memory.
+- The "about 20 minutes per clip on an A100" figure (1,180 s measured, including model and guardrail load) holds for that clip size. Longer or larger clips take proportionally longer and need more GPU memory.
 - Generation is CUDA-only; other machines run the stub generator.
 - One GPU, one job at a time: runs queue in one in-process worker.
 

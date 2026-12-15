@@ -133,7 +133,7 @@ export function NewRunForm({ template, defaultSeed }: { template?: RunRecord; de
               <FormItem>
                 <FormLabel>Source clips</FormLabel>
                 <FormDescription>
-                  1 to 8 clips. Start with one clip and one variation: about 10 minutes on one A100 for a 4 s 640x480 clip; longer or larger clips take longer.
+                  1 to 8 clips. Start with one clip and one variation: about 20 minutes on one A100 for a 4 s 640x480 clip; longer or larger clips take longer.
                 </FormDescription>
                 <div className="space-y-2">
                   {clips.length === 0 && (
