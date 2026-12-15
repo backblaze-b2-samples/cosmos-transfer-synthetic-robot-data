@@ -47,7 +47,7 @@ Each MP4 also carries `synthetic=true`, `ai_generated=true` and its `run_id`, `c
 
 | Item | Result |
 |---|---|
-| Hardware | NVIDIA A100 80 GB PCIe, 12 vCPU, 120 GB RAM (Vultr `vcg-a100-12c-120g-80vram`), Ubuntu 22.04, driver 580.95.05 |
+| Hardware | NVIDIA A100 80 GB PCIe, 12 vCPU, 120 GB RAM, Ubuntu 22.04, driver 580.95.05 |
 | Code / model | cosmos-transfer2.5 `45c6f0f` (v1.5.4), Cosmos-Transfer2.5-2B `b67b64a` |
 | Input / output | 640x480, 30 fps, 121 frames, 4.03 s (input resolution kept) |
 | Peak GPU memory | 59,969 MiB of 81,920 MiB (`nvidia-smi`, 500 ms sampling) |
@@ -67,7 +67,7 @@ Needs Node 20+, pnpm 10+, Python 3.12 and a B2 bucket with an application key ([
 git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
 cd cosmos-transfer-synthetic-robot-data
 pnpm run setup        # deps + API venv; creates the repo-root env file: add your B2 keys
-pnpm fixtures:fetch   # seeds the pinned fixture clip with its SHA-256
+pnpm fixtures:fetch   # after the keys are in: seeds the pinned fixture clip into your bucket
 pnpm dev              # http://localhost:3000
 ```
 

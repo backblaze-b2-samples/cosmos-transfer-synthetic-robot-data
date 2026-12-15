@@ -5,13 +5,12 @@ reference host is a single NVIDIA A100 80 GB (peak 59,969 MiB in the reference
 run recorded in the [README](../../README.md#results)). Everything else in the
 sample runs anywhere with the stub generator.
 
-Creating a paid GPU host is an explicit, human-approved action. Destroy it as
-soon as the work ends.
+A GPU host bills while it runs; destroy it when you are done.
 
 ## 1. Host requirements
 
-- Ubuntu 22.04 (the reference host), one NVIDIA GPU with at least 80 GB of
-  memory for the reference preset
+- Ubuntu 22.04 (the reference host), one NVIDIA GPU: tested on an 80 GB A100
+  (peak about 60 GB at the reference preset)
 - NVIDIA driver **>= 570.124.06** (upstream requirement; the script checks it)
 - `git`, Node 20+ with pnpm 10+, Python 3.12, and
   [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`)

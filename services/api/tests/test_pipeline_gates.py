@@ -1,5 +1,5 @@
 """Where the pipeline enforces its gates: preflight, lineage completeness,
-publish refusals and deleting an active run.
+publish refusals (status, guardrail, labels) and deleting an active run.
 
 Each test drives the service (or HTTP) entry point, so removing the gate at
 its enforcement point, not just in a helper, makes the test fail.
@@ -134,6 +134,32 @@ async def test_publish_route_returns_409_for_unpassed_guardrail(client, seeded, 
     _tamper(memstore, run.run_id, guardrail="not-applicable-stub")
     resp = await client.post("/releases", json={"dataset": "ds", "run_id": run.run_id})
     assert resp.status_code == 409 and "guardrail" in resp.json()["detail"]
+
+
+def _run_with_status(memstore, seeded, status: str) -> str:
+    """A run that completed with lineage-complete entries, then recorded as `status`."""
+    run = runs.create_run(make_request(seeded))
+    assert run.status == "complete" and run.entries, run.error
+    run_store.save_record(memstore, run.model_copy(update={"status": status}))
+    return run.run_id
+
+
+@pytest.mark.parametrize("status", ["failed", "generating"])
+def test_publish_refuses_run_that_is_not_complete(seeded, memstore, status):
+    run_id = _run_with_status(memstore, seeded, status)
+    with pytest.raises(ConflictError, match="only complete runs publish"):
+        releases.publish(PublishReleaseRequest(dataset="ds", run_id=run_id))
+    assert not memstore.list_objects(keys.release_prefix("ds", 1))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["failed", "generating"])
+async def test_publish_route_returns_409_for_run_that_is_not_complete(
+        client, seeded, memstore, status):
+    run_id = _run_with_status(memstore, seeded, status)
+    resp = await client.post("/releases", json={"dataset": "ds", "run_id": run_id})
+    assert resp.status_code == 409 and "only complete runs publish" in resp.json()["detail"]
+    assert not memstore.list_objects(keys.release_prefix("ds", 1))
 
 
 @pytest.fixture

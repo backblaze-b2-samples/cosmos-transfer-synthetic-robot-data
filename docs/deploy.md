@@ -9,8 +9,7 @@ web app run on that host and you reach the UI through an SSH tunnel.
 Configure the [B2 bucket and credentials](setup-b2.md) first. The API has no
 authentication and bucket-wide access through its key, so use an isolated test
 bucket and a scoped application key, and never expose the host's ports
-publicly. An authorized human must approve creating, and must destroy, any
-paid GPU host.
+publicly. A GPU host bills while it runs; destroy it when you are done.
 
 <!-- gen:begin deploy-targets -->
 This app has no configured deployment targets.
