@@ -151,3 +151,15 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def b2_config_gaps(s: Settings) -> tuple[list[str], list[str]]:
+    """(missing, still-placeholder) env names among the required B2 settings.
+
+    The API lifespan and the CLI both refuse to start on either list, so a
+    missing variable is named instead of surfacing later as a boto error such
+    as an invalid endpoint built from an empty region."""
+    missing = [env for attr, env in REQUIRED_B2_SETTINGS if not getattr(s, attr)]
+    placeholders = [env for attr, env in REQUIRED_B2_SETTINGS
+                    if getattr(s, attr) and getattr(s, attr) in PLACEHOLDER_VALUES]
+    return missing, placeholders

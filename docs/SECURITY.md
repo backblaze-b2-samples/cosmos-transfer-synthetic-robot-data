@@ -8,7 +8,7 @@ Security principles and implementation for cosmos-transfer-synthetic-robot-data.
 - **Frontend -> API**: CORS-restricted to configured origins, scoped to `GET/POST/DELETE/OPTIONS`. `allow_credentials` is `False` (no cookie/session auth); enable it only alongside real auth and a tightened origin allowlist.
 - **API -> B2**: authenticated via `B2_APPLICATION_KEY_ID` + `B2_APPLICATION_KEY`, signature v4, S3-compatible API only. One boto3 client, user agent `b2ai-cosmos-synthetic-data-releases`, endpoint derived from `B2_REGION`.
 - **Client -> B2**: presigned GET URLs only, 10-minute expiry: `inline` for video playback and previews, `attachment` for downloads. The browser never writes to B2 and the bucket stays private.
-- **API -> Cosmos subprocess**: same host; it reads only files the API wrote (spec JSONs, staged clips, controls) and its environment has `COSMOS_SMOKE` removed and `HF_HUB_OFFLINE=1` set.
+- **API -> Cosmos subprocess**: same host; it reads only files the API wrote (spec JSONs, staged clips, controls) and its environment has `COSMOS_SMOKE` removed and `HF_HUB_OFFLINE=1` and `UV_OFFLINE=1` set.
 
 ## Guardrails Cannot Be Disabled
 
@@ -23,7 +23,7 @@ The NVIDIA Open Model License that covers the Cosmos weights terminates the user
 ## Gated Weights and HF_TOKEN
 
 - Three NVIDIA repos (`Cosmos-Transfer2.5-2B`, `Cosmos-Predict2.5-2B`, `Cosmos-Guardrail1`) are gated on Hugging Face. `HF_TOKEN` must belong to an account that accepted their terms in a browser; a valid token alone returns 403.
-- `HF_TOKEN` is needed only once, by `infra/gpu-vm/setup_cosmos.sh`, to download the pinned snapshots. Generation runs with `HF_HUB_OFFLINE=1` and never contacts Hugging Face.
+- `HF_TOKEN` is needed only once, by `infra/gpu-vm/setup_cosmos.sh`, to download the pinned snapshots. Generation runs with `HF_HUB_OFFLINE=1` and `UV_OFFLINE=1` and never contacts Hugging Face or PyPI.
 - Upstream loads `Qwen3Guard-Gen-0.6B`, `siglip-so400m-patch14-384` and `siglip2-so400m-patch16-naflex` without a revision. The setup script downloads them at fixed commits and points the cache's `refs/main` at those commits; preflight refuses a run when any of them drifts. Nothing unpinned can be loaded.
 
 ## Authentication & Multi-Tenancy

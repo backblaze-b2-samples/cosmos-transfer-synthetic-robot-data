@@ -59,6 +59,13 @@ def test_missing_container_labels_fail():
     assert any("container_tags" in m for m in missing_lineage(entry(container_tags={})))
 
 
+@pytest.mark.parametrize("change", [{"synthetic": False}, {"synthetic_label": "real"}],
+                         ids=["synthetic-false", "wrong-synthetic-label"])
+def test_entry_not_labeled_synthetic_fails(change):
+    # model_copy skips the Literal validation, as the pipeline and publish do.
+    assert "synthetic label" in missing_lineage(entry().model_copy(update=change))
+
+
 def outcome(log: str, clips=("c1", "c2"), code=0) -> GenerationOutcome:
     return GenerationOutcome(exit_code=code, log_text=log,
                              outputs={c: Path(f"/nonexistent/{c}.mp4") for c in clips})

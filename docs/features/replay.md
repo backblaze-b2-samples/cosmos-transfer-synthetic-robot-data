@@ -34,7 +34,7 @@ Re-run one manifest entry with exactly the same inputs and settings, and say how
 
 ## Verification
 - Test files: `services/api/tests/test_pipeline_releases.py`, `live_tests/test_pipeline_stub_e2e.py` (step 6)
-- Required cases: settings copied, `replay_of` set, stub stream identical with zero difference, refused for another model revision
+- Required cases: settings copied, `replay_of` set, stub stream identical with zero difference, refused (service and 409 route) for another model revision or code commit; tests in `test_pipeline_gates.py`
 - Focused verify command: `cd services/api && .venv/bin/python -m pytest tests/test_pipeline_releases.py -k replay`
 - Default pre-PR verify command: `pnpm verify`
 - Pass criteria: a stub replay reports `output_sha256_matches: true`

@@ -45,13 +45,26 @@ It:
    downloads every pinned Hugging Face repo at its revision with the same `hf`
    CLI upstream uses, pointing `refs/main` of the three repos upstream loads
    without a revision (Qwen3Guard-Gen-0.6B, siglip-so400m-patch14-384,
-   siglip2-so400m-patch16-naflex) at their pinned commits;
+   siglip2-so400m-patch16-naflex) at their pinned commits, then runs the
+   offline check below;
 4. writes `GENERATOR=cosmos`, `COSMOS_TRANSFER_DIR` and `HF_HOME` into the env
    file (only those three keys; secrets and every other line stay untouched);
 5. seeds the pinned fixture clip (`pnpm fixtures:fetch`).
 
 The pins are read from `services/api/app/config/cosmos.py`; the scripts hold no
-copy of them. `HF_TOKEN` may also be set in the env file instead of the shell.
+copy of them.
+
+**Offline generation.** At model load the pinned code calls
+`uvx 'hf>=1.3.5' download <repo> --repo-type model --revision <sha> <file>`
+(`cosmos_transfer2/_src/imaginaire/utils/checkpoint_db.py`, `_hf_download`).
+Every run starts that process with `HF_HUB_OFFLINE=1` (the `hf` CLI reads only
+the cached snapshots) and `UV_OFFLINE=1` (`uvx` reuses its cached tool
+environment instead of asking PyPI). `setup_cosmos.sh` warms the uv tool cache
+for that `hf>=1.3.5` requirement while online (the spec is a literal in the
+pinned code, so it is warmed as is), then repeats the exact call for the edge
+checkpoint with both variables set and fails if it does not resolve from the
+caches. A run of real generation on a GPU host has not yet exercised this path
+end to end; see the tech-debt tracker. `HF_TOKEN` may also be set in the env file instead of the shell.
 
 Never set `COSMOS_SMOKE`: it disables the guardrails upstream, and the API
 refuses to start while it is set.
@@ -81,11 +94,13 @@ pnpm test:live:gpu      # writes .local/gpu-validation.json
 
 | Run fails with | Fix |
 |---|---|
-| `COSMOS_SMOKE is set` | unset it in the shell or env file and restart `pnpm dev` |
-| `... is at commit <x>, expected 45c6f0f...` | re-clone, or `git -C $COSMOS_TRANSFER_DIR checkout 45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` |
+| `COSMOS_SMOKE is set` | unset it in the shell and the env file, then start `pnpm dev` (or the CLI command) again |
+| `... is at commit <x>, expected 45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` | re-clone, or `git -C $COSMOS_TRANSFER_DIR checkout 45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` |
 | `<repo>@<rev> is not in ...` or `refs/main is ...` | rerun `pnpm gpu:setup` with `HF_TOKEN` set |
 | `guardrail gate failed` | read the run's generation log; a blocked prompt needs a different prompt. Guardrails cannot be turned off |
 | `B2 refused <operation> under '<prefix>'` | the application key is scoped too narrowly; see [docs/setup-b2.md](../../docs/setup-b2.md#scope-the-key) |
+| `offline check failed` at the end of setup | the uv or Hugging Face cache is incomplete; rerun `pnpm gpu:setup` online with `HF_TOKEN` set |
+| `no CUDA GPU` or `COSMOS_TRANSFER_DIR is not set` | run on a GPU host prepared as above, or set `GENERATOR=stub` on a machine without CUDA |
 | 403 during setup | accept the model terms on huggingface.co with the account behind `HF_TOKEN` |
 
 ## 5. Destroy the host

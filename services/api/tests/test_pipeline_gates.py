@@ -1,5 +1,6 @@
 """Where the pipeline enforces its gates: preflight, lineage completeness,
-publish refusals (status, guardrail, labels) and deleting an active run.
+publish refusals (status, guardrail, labels, synthetic label), replay
+refusals (model revision, code commit) and deleting an active run.
 
 Each test drives the service (or HTTP) entry point, so removing the gate at
 its enforcement point, not just in a helper, makes the test fail.
@@ -13,7 +14,7 @@ from app.config import settings
 from app.config.cosmos import COSMOS_CODE_COMMIT
 from app.repo import cosmos_preflight as pf
 from app.repo import keys, run_store
-from app.repo.generators import CosmosGenerator
+from app.repo.generators import CosmosGenerator, StubGenerator
 from app.service import jobs, pipeline, releases, runs
 from app.service.errors import ConflictError
 from app.types import PublishReleaseRequest
@@ -194,3 +195,84 @@ def test_delete_refuses_queued_or_running_run(active_run, memstore):
 @pytest.mark.parametrize("active_run", ["queued", "generating"], indirect=True)
 async def test_delete_route_returns_409_for_active_run(client, active_run):
     assert (await client.delete(f"/runs/{active_run}")).status_code == 409
+
+
+# The synthetic label is a Literal on ManifestEntry, but `model_copy(update=...)`
+# (used by the pipeline and by publish) skips validation, so `missing_lineage`
+# is the guard that actually runs. Each case below builds the entry that way.
+NOT_SYNTHETIC = [{"synthetic": False}, {"synthetic_label": "real"}]
+NOT_SYNTHETIC_IDS = ["synthetic-false", "wrong-synthetic-label"]
+
+
+def _serve_with_entries_changed(monkeypatch, run, change: dict):
+    """Make publish read `run` with every entry changed via model_copy."""
+    entries = [e.model_copy(update=change) for e in run.entries]
+    record = run.model_copy(update={"entries": entries})
+    monkeypatch.setattr(releases, "get_run", lambda run_id, store=None: record)
+
+
+@pytest.mark.parametrize("change", NOT_SYNTHETIC, ids=NOT_SYNTHETIC_IDS)
+def test_publish_refuses_entry_not_labeled_synthetic(seeded, memstore, monkeypatch, change):
+    run = runs.create_run(make_request(seeded))
+    assert run.status == "complete", run.error
+    _serve_with_entries_changed(monkeypatch, run, change)
+    with pytest.raises(ConflictError, match="synthetic label"):
+        releases.publish(PublishReleaseRequest(dataset="ds", run_id=run.run_id))
+    assert not memstore.list_objects(keys.release_prefix("ds", 1))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", NOT_SYNTHETIC, ids=NOT_SYNTHETIC_IDS)
+async def test_publish_route_returns_409_for_entry_not_labeled_synthetic(
+        client, seeded, memstore, monkeypatch, change):
+    run = runs.create_run(make_request(seeded))
+    _serve_with_entries_changed(monkeypatch, run, change)
+    resp = await client.post("/releases", json={"dataset": "ds", "run_id": run.run_id})
+    assert resp.status_code == 409 and "synthetic label" in resp.json()["detail"]
+    assert not memstore.list_objects(keys.release_prefix("ds", 1))
+
+
+@pytest.mark.parametrize("change", NOT_SYNTHETIC, ids=NOT_SYNTHETIC_IDS)
+def test_run_with_entry_not_labeled_synthetic_fails_and_uploads_no_clip(
+        seeded, memstore, monkeypatch, change):
+    real_label = pipeline._label
+
+    def label_then_change(*args):
+        entry, path = real_label(*args)
+        return entry.model_copy(update=change), path
+
+    monkeypatch.setattr(pipeline, "_label", label_then_change)
+    record = runs.create_run(make_request(seeded))
+    assert record.status == "failed"
+    assert record.error.startswith("incomplete lineage") and "synthetic label" in record.error
+    assert memstore.list_objects(keys.run_prefix(record.run_id) + "clips/") == []
+    assert keys.run_manifest_key(record.run_id) not in memstore.objects
+
+
+class OtherRevisionStub(StubGenerator):
+    model_revision = "0" * 40
+
+
+class OtherCommitStub(StubGenerator):
+    code_commit = "0" * 40
+
+
+@pytest.mark.parametrize("gen_cls", [OtherRevisionStub, OtherCommitStub],
+                         ids=["model-revision", "code-commit"])
+def test_replay_refuses_entry_from_other_revision_or_commit(seeded, memstore, gen_cls):
+    run = runs.create_run(make_request(seeded))
+    with pytest.raises(ConflictError, match="the pinned ones are"):
+        runs.replay_entry(run.run_id, run.entries[0].clip_id, generator=gen_cls())
+    assert run_store.list_run_ids(memstore) == [run.run_id]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("gen_cls", [OtherRevisionStub, OtherCommitStub],
+                         ids=["model-revision", "code-commit"])
+async def test_replay_route_returns_409_for_other_revision_or_commit(
+        client, seeded, memstore, monkeypatch, gen_cls):
+    run = runs.create_run(make_request(seeded))
+    monkeypatch.setattr(runs, "select_generator", lambda: (gen_cls(), "test"))
+    resp = await client.post(f"/runs/{run.run_id}/entries/{run.entries[0].clip_id}/replay")
+    assert resp.status_code == 409 and "the pinned ones are" in resp.json()["detail"]
+    assert run_store.list_run_ids(memstore) == [run.run_id]

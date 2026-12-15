@@ -15,6 +15,11 @@
 #    `refs/main` of the repos upstream loads WITHOUT a revision at the pinned
 #    commit. Generation then runs with HF_HUB_OFFLINE=1, so nothing unpinned
 #    can be fetched.
+# 5. Warms uv's tool cache for the `hf` CLI requirement the pinned code runs at
+#    model load (`uvx 'hf>=1.3.5' download ...`, checkpoint_db.py
+#    `_hf_download`), then repeats that exact call for one pinned checkpoint
+#    file with HF_HUB_OFFLINE=1 and UV_OFFLINE=1 (the child process settings).
+#    Setup fails if it does not resolve from the caches alone.
 # The pins come from services/api/app/config/cosmos.py; nothing is duplicated here.
 set -euo pipefail
 
@@ -22,7 +27,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 API_PY="$REPO_ROOT/services/api/.venv/bin/python"
 TARGET="${COSMOS_TRANSFER_DIR:-$HOME/cosmos-transfer2.5}"
 MIN_DRIVER="570.124.06"
-HF_CLI="hf>=1.3.5"  # upstream: checkpoint_db.py _MINIMUM_HF_CLI_VERSION
+# Upstream: checkpoint_db.py `_hf_download` runs `uvx f"hf>={_MINIMUM_HF_CLI_VERSION}"`.
+# The spec is a literal in the pinned code, so it is warmed as is, not pinned
+# to an exact version: uvx at run time resolves this same string.
+HF_CLI="hf>=1.3.5"
 
 die() { echo "setup_cosmos: $*" >&2; exit 1; }
 say() { echo "setup_cosmos: $*"; }
@@ -56,6 +64,9 @@ export HF_HOME="${HF_HOME:-$HOME/.cache/huggingface}"
 HUB="$HF_HOME/hub"
 [ -n "${HF_TOKEN:-}" ] || say "HF_TOKEN is not set: the gated NVIDIA repos will return 401/403"
 
+say "warming the uv tool cache for $HF_CLI"
+UV_OFFLINE=0 uvx "$HF_CLI" --help >/dev/null || die "uvx could not install $HF_CLI (network?)"
+
 while IFS=$'\t' read -r repo rev pinned files; do
   say "fetching $repo@$rev"
   args=("$repo" --repo-type model --revision "$rev")
@@ -73,6 +84,19 @@ from app.config.cosmos import HF_PINS
 for p in HF_PINS:
     print(p.repo, p.revision, int(p.pinned_upstream), ",".join(p.files) or "-", sep="\t")')
 
+# Offline self-check: the exact call upstream makes at model load, for the
+# first pinned checkpoint file, with the same offline settings as a real run.
+read -r check_repo check_rev check_file < <(cd "$REPO_ROOT/services/api" && "$API_PY" -c '
+from app.config.cosmos import HF_PINS
+p = next(p for p in HF_PINS if p.files)
+print(p.repo, p.revision, p.files[0])')
+say "offline check: uvx $HF_CLI download $check_repo --revision $check_rev $check_file"
+check_path="$(HF_HUB_OFFLINE=1 UV_OFFLINE=1 uvx "$HF_CLI" download "$check_repo" \
+  --repo-type model --revision "$check_rev" "$check_file" --quiet)" \
+  || die "offline check failed: generation would need the network. Rerun this script online"
+[ -f "$check_path" ] || die "offline check returned '$check_path', which is not a file"
+say "offline check passed: $check_path"
+
 cat <<EOF
 
 Cosmos-Transfer2.5 is ready. These lines select it (pnpm gpu:setup writes them
@@ -82,6 +106,6 @@ to the repo-root env file for you; when running this script alone, add them):
   COSMOS_TRANSFER_DIR=$TARGET
   HF_HOME=$HF_HOME
 
-Every generation runs with HF_HUB_OFFLINE=1; the API refuses to start a run
+Every generation runs with HF_HUB_OFFLINE=1 and UV_OFFLINE=1; the API refuses to start a run
 if COSMOS_SMOKE is set or any pinned snapshot is missing.
 EOF

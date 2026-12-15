@@ -34,7 +34,7 @@ Generate fixed-seed synthetic variations of real captures with NVIDIA Cosmos-Tra
 - `GENERATOR=auto` picks Cosmos when `nvidia-smi` reports a CUDA GPU and `COSMOS_TRANSFER_DIR` is set, else the stub. Cosmos-Transfer2.5 is CUDA-only upstream (flash-attn, driver >= 570.124.06): there is no MPS or CPU path.
 - Preflight, before any GPU work: `COSMOS_SMOKE` must be unset (it disables guardrails upstream; the run is refused, never silently fixed); `git rev-parse HEAD` in `COSMOS_TRANSFER_DIR` must equal `45c6f0fb4c21d4bed8907a1e153326ad4b6686c0`; every pinned Hugging Face snapshot must be in `HF_HOME`, and the repos upstream loads without a revision must have `refs/main` at the pinned commit; CUDA must be visible.
 - One spec JSON per clip (sources times variations). The pinned `examples/inference.py` accepts several `-i` files and loads the model once for all of them ("batch" mode, `Args.input_files` in v1.5.4), so a run makes one subprocess call: `<COSMOS_PYTHON> examples/inference.py -i <specs...> -o <out> --no-keep-going`, cwd `COSMOS_TRANSFER_DIR`.
-- The child process gets the API's environment minus `COSMOS_SMOKE`, plus `HF_HUB_OFFLINE=1` and `HF_HOME`. The API process never imports torch.
+- The child process gets the API's environment minus `COSMOS_SMOKE`, plus `HF_HUB_OFFLINE=1`, `UV_OFFLINE=1` (the pinned code runs `uvx 'hf>=1.3.5' download` at model load) and `HF_HOME`. The API process never imports torch.
 - Per-clip `generation_seconds` is measured from each "Processing sample <clip_id>" log line to the next one (model loading happens before the first, so it is not counted).
 - Guardrail gate (`service/guardrail.py`): the run fails, and nothing is written under `clips/` or to the manifest, when the exit code is non-zero, the log has a "Guardrail blocked" line or a "Guardrail checks on ... are disabled" line, or any clip's section lacks "Passed guardrail on prompt" or "Passed guardrail on generated video".
 - The stub generator (CPU, seconds per clip) applies a seed-driven color matrix to the source frames. Its entries say `guardrail: not-applicable-stub` and `generator: stub`.
@@ -52,7 +52,7 @@ Generate fixed-seed synthetic variations of real captures with NVIDIA Cosmos-Tra
 
 ## Verification
 - Test files: `services/api/tests/test_cosmos_generator.py`, `test_manifest_and_gate.py`, `test_pipeline_releases.py`, `test_pipeline_api.py`; `live_tests/test_cosmos_gpu.py` (GPU)
-- Required cases: `--no-keep-going` and all specs in one call; `HF_HUB_OFFLINE=1` and no `COSMOS_SMOKE` in the child; commit mismatch; missing snapshot or drifted `refs/main`; each gate failure; a blocked run writes no clip and no manifest
+- Required cases: `--no-keep-going` and all specs in one call; `HF_HUB_OFFLINE=1`, `UV_OFFLINE=1` and no `COSMOS_SMOKE` in the child; each preflight refusal names its next step; commit mismatch; missing snapshot or drifted `refs/main`; each gate failure; a blocked run writes no clip and no manifest
 - Focused verify command: `cd services/api && .venv/bin/python -m pytest tests/test_cosmos_generator.py tests/test_manifest_and_gate.py`
 - Default pre-PR verify command: `pnpm verify`
 - Full local verify command: `pnpm test:live:gpu` on a CUDA host prepared with `pnpm gpu:setup`

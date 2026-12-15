@@ -122,6 +122,27 @@ def test_verify_reports_tampering_and_incomplete_releases(seeded, memstore):
     assert summary.complete is False
 
 
+def test_verify_fails_on_an_extra_object_alone(seeded, memstore):
+    run = runs.create_run(request(seeded))
+    rel = releases.publish(PublishReleaseRequest(dataset="ds", run_id=run.run_id))
+    memstore.put_bytes(rel.prefix + "extra.bin", b"x", "application/octet-stream")
+    result = releases.verify_release("ds", 1)
+    assert result.ok is False
+    assert result.unexpected == [rel.prefix + "extra.bin"]
+    assert result.mismatches == [] and result.missing == []
+
+
+def test_verify_fails_on_a_deleted_object_alone(seeded, memstore):
+    run = runs.create_run(request(seeded))
+    rel = releases.publish(PublishReleaseRequest(dataset="ds", run_id=run.run_id))
+    gone = rel.entries[0].output_key
+    memstore.delete(gone)
+    result = releases.verify_release("ds", 1)
+    assert result.ok is False
+    assert result.missing == [gone]
+    assert result.mismatches == [] and result.unexpected == []
+
+
 def test_delete_rules(seeded, memstore):
     run = runs.create_run(request(seeded))
     releases.publish(PublishReleaseRequest(dataset="ds", run_id=run.run_id))

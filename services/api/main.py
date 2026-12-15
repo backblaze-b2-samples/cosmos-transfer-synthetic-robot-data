@@ -23,11 +23,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
-from app.config import (  # noqa: E402
-    PLACEHOLDER_VALUES,
-    REQUIRED_B2_SETTINGS,
-    settings,
-)
+from app.config import b2_config_gaps, settings  # noqa: E402
 from app.repo.cosmos_preflight import check_smoke_unset  # noqa: E402
 from app.runtime import (  # noqa: E402
     captures,
@@ -62,23 +58,13 @@ async def lifespan(_app: "FastAPI"):
     if smoke:
         raise RuntimeError(smoke[0])
 
-    missing = [
-        env_name
-        for attr, env_name in REQUIRED_B2_SETTINGS
-        if not getattr(settings, attr)
-    ]
+    missing, placeholders = b2_config_gaps(settings)
     if missing:
         raise RuntimeError(
             "Missing required B2 configuration: "
             + ", ".join(missing)
             + f". Add them to {REPO_ROOT_ENV} (see .env.example) and restart."
         )
-
-    placeholders = [
-        env_name
-        for attr, env_name in REQUIRED_B2_SETTINGS
-        if getattr(settings, attr) in PLACEHOLDER_VALUES
-    ]
     if placeholders:
         raise RuntimeError(
             "B2 configuration still has placeholder values: "

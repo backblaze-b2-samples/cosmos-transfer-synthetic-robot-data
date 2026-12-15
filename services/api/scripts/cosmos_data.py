@@ -23,6 +23,7 @@ import json
 import os
 import sys
 import tempfile
+import urllib.error
 from pathlib import Path
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -33,12 +34,18 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(API_ROOT.parents[1] / ".env")
 
+from botocore.exceptions import BotoCoreError  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from app.config import b2_config_gaps, settings  # noqa: E402
 from app.repo.cosmos_preflight import check_smoke_unset  # noqa: E402
+from app.repo.object_store import StoreAccessDenied, StoreError  # noqa: E402
+from app.repo.staging import StagingError  # noqa: E402
 from app.service import captures, jobs, releases, runs  # noqa: E402
 from app.service.errors import ServiceError  # noqa: E402
 from app.types import CreateRunRequest, PublishReleaseRequest, Variation  # noqa: E402
+
+SETUP_DOC = "docs/setup-b2.md"
 
 
 def emit(value: object) -> None:
@@ -150,18 +157,56 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
+def b2_config_problem() -> str | None:
+    """The API's startup check, worded for the CLI: every command reads or writes B2."""
+    missing, placeholders = b2_config_gaps(settings)
+    if missing:
+        return (f"missing B2 configuration: {', '.join(missing)}. Add them to the repo-root "
+                f".env (copy .env.example), see {SETUP_DOC}, then rerun the command.")
+    if placeholders:
+        return (f"B2 configuration still has placeholder values: {', '.join(placeholders)}. "
+                f"Put your real key and bucket in the repo-root .env (see {SETUP_DOC}), "
+                "then rerun the command.")
+    return None
+
+
+def failure_message(e: Exception) -> str | None:
+    """One line with the next step for an expected failure; None for a bug."""
+    if isinstance(e, ServiceError):
+        return e.detail
+    if isinstance(e, StoreAccessDenied):
+        return str(e)  # names the operation, the refused prefix and the setup guide
+    if isinstance(e, StoreError | BotoCoreError):
+        return (f"B2 request failed ({e}). Check B2_REGION, B2_BUCKET_NAME and the key in "
+                f".env and the network connection (see {SETUP_DOC}), then rerun the command.")
+    if isinstance(e, StagingError):
+        return f"{e}. Check the input (or the download) and rerun the command."
+    if isinstance(e, urllib.error.URLError | TimeoutError):
+        reason = getattr(e, "reason", e)
+        return (f"download failed ({reason}). Check the network connection to the fixture "
+                "host and rerun the command.")
+    if isinstance(e, OSError):
+        return f"{e}. Check the path and free disk space, then rerun the command."
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    # Same refusal as the API: COSMOS_SMOKE turns the upstream guardrails off.
+    # Same refusals as the API: COSMOS_SMOKE turns the upstream guardrails off,
+    # and a missing B2 variable would otherwise surface as a boto traceback.
     smoke = check_smoke_unset(dict(os.environ))
-    if smoke:
-        sys.stderr.write(f"error: {smoke[0]}\n")
+    problem = smoke[0] if smoke else b2_config_problem()
+    if problem:
+        sys.stderr.write(f"error: {problem}\n")
         return 1
     jobs.set_inline(True)  # the CLI waits for each run instead of queueing it
     try:
         result = args.fn(args)
-    except ServiceError as e:
-        sys.stderr.write(f"error: {e.detail}\n")
+    except Exception as e:  # expected failures get one line; anything else is a bug
+        message = failure_message(e)
+        if message is None:
+            raise
+        sys.stderr.write(f"error: {message}\n")
         return 1
     emit(result)
     if args.command == "verify" and not getattr(result, "ok", True):

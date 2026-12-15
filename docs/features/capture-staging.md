@@ -35,6 +35,8 @@ Copy the real robot clips a run reads from B2 to local disk, and prove each one 
 - Downloaded bytes differ from the recorded hash -> `.part` file deleted, run fails with "checksum mismatch"
 - Capture key outside the run's robot and session, or not `.mp4` -> `POST /runs` returns 400
 - `robot` or `session` that is not a slug -> 400 (pattern `^[a-z0-9][a-z0-9-]{0,62}$`)
+- CLI with a missing or placeholder `B2_*` variable -> refuses before any call, naming the variables and `docs/setup-b2.md`
+- CLI hitting a refused B2 call, a staging error or a network error (for example `fetch-fixtures` offline) -> one `error:` line with the next step, exit code 1, no traceback (`tests/test_cli_refusal.py`)
 
 ## UX States (if applicable)
 - Empty: Captures tab explains `pnpm fixtures:fetch` and `pnpm data seed-capture`

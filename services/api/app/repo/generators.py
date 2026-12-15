@@ -140,7 +140,8 @@ class CosmosGenerator:
 
     The API process never imports torch. Guardrails stay on: the child env has
     COSMOS_SMOKE removed, `--no-keep-going` makes a block fail the process, and
-    HF_HUB_OFFLINE=1 keeps every weight at its pinned snapshot.
+    HF_HUB_OFFLINE=1 with UV_OFFLINE=1 keeps every weight at its pinned snapshot
+    and the `uvx hf` loader off the network.
     """
 
     kind = "cosmos"

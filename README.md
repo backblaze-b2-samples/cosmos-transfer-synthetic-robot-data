@@ -48,7 +48,7 @@ Each MP4 also carries `synthetic=true`, `ai_generated=true` and its `run_id`, `c
 | Item | Result |
 |---|---|
 | Hardware | NVIDIA A100 80 GB PCIe, 12 vCPU, 120 GB RAM, Ubuntu 22.04, driver 580.95.05 |
-| Code / model | cosmos-transfer2.5 `45c6f0f` (v1.5.4), Cosmos-Transfer2.5-2B `b67b64a` |
+| Code / model | cosmos-transfer2.5 `45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` (v1.5.4), Cosmos-Transfer2.5-2B `b67b64abda3801a9aceddbff2bdb86126c06db74` |
 | Input / output | 640x480, 30 fps, 121 frames, 4.03 s (input resolution kept) |
 | Peak GPU memory | 59,969 MiB of 81,920 MiB (`nvidia-smi`, 500 ms sampling) |
 | Generation time | 35 steps at about 14.7 s/step (about 8.6 min); 1,336 s wall time including the first model download and load |
