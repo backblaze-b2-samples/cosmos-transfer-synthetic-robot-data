@@ -1,8 +1,8 @@
 # Run real generation on one GPU host
 
 Cosmos-Transfer2.5 is CUDA-only, so real generation needs one NVIDIA GPU. The
-reference host is a single NVIDIA A100 80 GB (peak 59,969 MiB in the reference
-run recorded in the [README](../../README.md#results)). Everything else in the
+reference host is a single NVIDIA A100 80 GB PCIe, driver 580.95.05 (peak 59,969 MiB in the
+reference run recorded in the [README](../../README.md#results)). Everything else in the
 sample runs anywhere with the stub generator.
 
 A GPU host bills while it runs; destroy it when you are done.
@@ -28,7 +28,7 @@ A GPU host bills while it runs; destroy it when you are done.
 git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
 cd cosmos-transfer-synthetic-robot-data
 HF_TOKEN=<token> pnpm gpu:setup   # first run creates the env file and stops: add your B2 keys, run it again
-pnpm dev                          # web :3000, API :8000, both bound to localhost
+pnpm dev                          # web :3000 and API :8000, both bound to 127.0.0.1
 ```
 
 `pnpm gpu:setup` (`scripts/gpu-setup.mjs`) is idempotent; rerun it at any time.
@@ -63,8 +63,10 @@ environment instead of asking PyPI). `setup_cosmos.sh` warms the uv tool cache
 for that `hf>=1.3.5` requirement while online (the spec is a literal in the
 pinned code, so it is warmed as is), then repeats the exact call for the edge
 checkpoint with both variables set and fails if it does not resolve from the
-caches. A run of real generation on a GPU host has not yet exercised this path
-end to end; see the tech-debt tracker. `HF_TOKEN` may also be set in the env file instead of the shell.
+caches. A real generation and a replay on one A100 80 GB PCIe host (driver 580.95.05,
+2026-12-15) ran this path offline end to end: setup took 3 min 48 s, peak GPU memory
+was 59,969 MiB, the Cosmos subprocess took 1,093.95 s (model and guardrail load
+plus sampling) and one clip took 1,180.1 s of run wall time. `HF_TOKEN` may also be set in the env file instead of the shell.
 
 Never set `COSMOS_SMOKE`: it disables the guardrails upstream, and the API
 refuses to start while it is set.
@@ -80,8 +82,8 @@ ssh -N -L 3000:localhost:3000 -L 8000:localhost:8000 <user>@<gpu-host>
 
 Then open `http://localhost:3000`. **New run** shows "cosmos" as the generator
 and the pinned code commit in the preset card. A first run of one 4 s 640x480
-clip and one variation takes about 10 minutes at the reference preset, plus the
-first model load; longer or larger clips take proportionally longer and need
+clip and one variation takes about 20 minutes at the reference preset (1,180 s
+measured, including model and guardrail load); longer or larger clips take proportionally longer and need
 more GPU memory (see [Limits](../../README.md#limits)).
 
 To record your own reference numbers instead of the README's:

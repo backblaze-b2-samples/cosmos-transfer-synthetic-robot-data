@@ -30,19 +30,20 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { datasetNameError, defaultDatasetName } from "@/lib/dataset-name";
 import { loadDatasetPreferences } from "@/lib/dataset-preferences";
 import { useDeleteRun, usePublishRelease } from "@/lib/queries";
-import { SLUG_RE, isActiveStatus } from "@/lib/run-status";
+import { isActiveStatus } from "@/lib/run-status";
 
 function PublishDialog({ run }: { run: RunRecord }) {
   const router = useRouter();
   const publish = usePublishRelease();
   const [open, setOpen] = useState(false);
   const [dataset, setDataset] = useState("");
-  const valid = SLUG_RE.test(dataset);
+  const nameError = datasetNameError(dataset);
 
   const onOpenChange = (next: boolean) => {
-    if (next) setDataset(loadDatasetPreferences().defaultDataset);
+    if (next) setDataset(defaultDatasetName(loadDatasetPreferences().defaultDataset, run));
     setOpen(next);
   };
   const onPublish = () =>
@@ -78,12 +79,21 @@ function PublishDialog({ run }: { run: RunRecord }) {
             value={dataset}
             placeholder="robot-fabric-synthetic"
             onChange={(e) => setDataset(e.target.value)}
-            aria-invalid={dataset !== "" && !valid}
+            aria-invalid={!!nameError}
+            aria-describedby={nameError ? "dataset-hint dataset-error" : "dataset-hint"}
           />
-          <p className="text-xs text-muted-foreground">Lowercase letters, digits and hyphens.</p>
+          <p id="dataset-hint" className="text-xs text-muted-foreground">
+            Lowercase letters, digits and hyphens. Starts from the Settings default, else
+            robot-session-synthetic.
+          </p>
+          {nameError && (
+            <p id="dataset-error" role="alert" className="text-xs text-destructive">
+              {nameError} Publish stays disabled until the name is valid.
+            </p>
+          )}
         </div>
         <DialogFooter>
-          <Button disabled={!valid || publish.isPending} onClick={onPublish}>
+          <Button disabled={!!nameError || publish.isPending} onClick={onPublish}>
             {publish.isPending ? "Publishing..." : "Publish"}
           </Button>
         </DialogFooter>

@@ -43,3 +43,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# next dev writes and rewrites a managed agent-rules block here whenever it
+# detects a coding agent; the repo's agent surface is the root AGENTS.md.
+/AGENTS.md

@@ -131,3 +131,17 @@ def test_generate_runs_cli_with_guarded_child_process(tmp_path, monkeypatch):
     assert result.exit_code == 0 and set(result.outputs) == {"c1", "c2"}
     assert set(result.seconds) == {"c1", "c2"}
     assert "Passed guardrail on generated video" in result.log_text
+
+
+def test_generate_reports_each_clip_as_the_cli_starts_it(tmp_path, monkeypatch):
+    """The run page shows "clip i of N" while Cosmos works, from these callbacks."""
+    code_dir = tmp_path / "ct25"
+    (code_dir / "examples").mkdir(parents=True)
+    (code_dir / "examples" / "inference.py").write_text(FAKE_CLI)
+    monkeypatch.setattr(settings, "cosmos_transfer_dir", str(code_dir))
+    monkeypatch.setattr(settings, "cosmos_python", sys.executable)
+    monkeypatch.setenv("FAKE_DUMP", str(tmp_path / "dump.json"))
+    started: list[str] = []
+    CosmosGenerator().generate([job(tmp_path, "c1"), job(tmp_path, "c2")], tmp_path / "w",
+                               on_clip_start=started.append)
+    assert started == ["c1", "c2"]

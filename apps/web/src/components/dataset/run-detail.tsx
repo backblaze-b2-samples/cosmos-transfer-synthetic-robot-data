@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EntryCard } from "@/components/dataset/entry-card";
 import { RunActions } from "@/components/dataset/run-actions";
+import { RunProgress } from "@/components/dataset/run-progress";
 import { StatusBadge } from "@/components/dataset/status-badge";
 import { useModelInfo, usePreviewUrl, useRun } from "@/lib/queries";
 import { isActiveStatus } from "@/lib/run-status";
@@ -47,6 +48,7 @@ export function RunDetail({ runId }: { runId: string }) {
         <RunActions run={run} />
       </div>
 
+      {isActiveStatus(run.status) && <RunProgress run={run} />}
       {run.status === "failed" && (
         <Alert variant="destructive">
           <AlertTitle>Run failed</AlertTitle>

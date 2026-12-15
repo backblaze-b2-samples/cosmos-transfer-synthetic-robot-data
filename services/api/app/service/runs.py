@@ -13,6 +13,7 @@ from app.repo.generators import Generator, select_generator
 from app.repo.object_store import ObjectStore, get_object_store
 from app.service import jobs, pipeline
 from app.service.errors import WRITE_LOCK, ConflictError, InvalidInputError, NotFoundError
+from app.service.fanout import parallel_map
 from app.service.replay import check_replayable, original_entry, replay_ref
 from app.types import (
     CreateRunRequest,
@@ -82,18 +83,20 @@ def get_run(run_id: str, *, store: ObjectStore | None = None) -> RunRecord:
 
 def list_runs(*, store: ObjectStore | None = None) -> list[RunSummary]:
     s = _store(store)
-    out = []
-    for run_id in run_store.list_run_ids(s):
+
+    def summary(run_id: str) -> RunSummary | None:
         record = run_store.load_record(s, run_id)
         if record is None:
-            continue
+            return None
         record = _settle(s, record)
-        out.append(RunSummary(
+        return RunSummary(
             run_id=record.run_id, name=record.name, status=record.status,
             generator=record.generator, clip_count=len(record.entries),
             created_at=record.created_at, finished_at=record.finished_at,
-            released_as=record.released_as))
-    return out
+            released_as=record.released_as)
+
+    # One run.json read per run: concurrent, still newest first.
+    return [r for r in parallel_map(summary, run_store.list_run_ids(s)) if r is not None]
 
 
 def delete_run(run_id: str, *, store: ObjectStore | None = None) -> DeleteRunResponse:

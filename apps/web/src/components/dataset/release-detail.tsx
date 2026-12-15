@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StoredVideo } from "@/components/dataset/stored-video";
 import {
   Table,
   TableBody,
@@ -116,6 +117,9 @@ export function ReleaseDetail({ dataset, version }: { dataset: string; version: 
                 <Badge variant="secondary">{e.guardrail}</Badge>
               </div>
               <p>{e.prompt}</p>
+              <div className="max-w-md">
+                <StoredVideo objectKey={e.output_key} label="Released clip (labeled synthetic)" />
+              </div>
               <p className="text-xs text-muted-foreground">
                 From <code>{e.source_key}</code> ({e.source_license}), {e.width}x{e.height}, {e.num_frames} frames.
                 License of the output: {e.model_license}.

@@ -11,6 +11,7 @@ import os
 import subprocess
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -33,6 +34,9 @@ from app.config.cosmos import (
 )
 from app.repo import cosmos_preflight
 from app.repo.video import iter_frames, write_video
+
+# Called with a clip id as the generator starts that clip (progress only).
+ClipStarted = Callable[[str], None] | None
 
 
 @dataclass(frozen=True)
@@ -62,7 +66,8 @@ class Generator(Protocol):
     model_license: str
 
     def preflight(self) -> list[str]: ...
-    def generate(self, jobs: list[GenJob], work_dir: Path) -> GenerationOutcome: ...
+    def generate(self, jobs: list[GenJob], work_dir: Path,
+                 on_clip_start: ClipStarted = None) -> GenerationOutcome: ...
 
 
 class StubGenerator:
@@ -82,11 +87,14 @@ class StubGenerator:
     def preflight(self) -> list[str]:
         return []
 
-    def generate(self, jobs: list[GenJob], work_dir: Path) -> GenerationOutcome:
+    def generate(self, jobs: list[GenJob], work_dir: Path,
+                 on_clip_start: ClipStarted = None) -> GenerationOutcome:
         lines = ["[stub] no model loaded; guardrails do not apply to placeholder clips"]
         outcome = GenerationOutcome(exit_code=0, log_text="")
         for job in jobs:
             started = time.monotonic()
+            if on_clip_start:
+                on_clip_start(job.clip_id)
             lines.append(f"[stub] {LOG_SAMPLE_START}{job.clip_id} seed={job.seed}")
             rng = np.random.default_rng(job.seed)
             mix = np.eye(3) + rng.uniform(-0.35, 0.35, size=(3, 3))
@@ -154,7 +162,8 @@ class CosmosGenerator:
     def preflight(self) -> list[str]:
         return cosmos_preflight.run_preflight(dict(os.environ))
 
-    def generate(self, jobs: list[GenJob], work_dir: Path) -> GenerationOutcome:
+    def generate(self, jobs: list[GenJob], work_dir: Path,
+                 on_clip_start: ClipStarted = None) -> GenerationOutcome:
         spec_dir, out_dir = work_dir / "specs", work_dir / "outputs"
         spec_dir.mkdir(parents=True, exist_ok=True)
         specs = []
@@ -164,11 +173,12 @@ class CosmosGenerator:
             specs.append(path)
         cmd = build_command(cosmos_preflight.cosmos_python(), specs, out_dir)
         return _stream(cmd, cosmos_preflight.cosmos_dir(),
-                       cosmos_preflight.child_env(dict(os.environ)), jobs, out_dir)
+                       cosmos_preflight.child_env(dict(os.environ)), jobs, out_dir,
+                       on_clip_start)
 
 
 def _stream(cmd: list[str], cwd: Path | None, env: dict[str, str], jobs: list[GenJob],
-            out_dir: Path) -> GenerationOutcome:
+            out_dir: Path, on_clip_start: ClipStarted = None) -> GenerationOutcome:
     """Run the CLI, timing each clip from its "Processing sample" line."""
     names = {j.clip_id for j in jobs}
     log: list[str] = [f"$ {' '.join(cmd)}"]
@@ -183,8 +193,10 @@ def _stream(cmd: list[str], cwd: Path | None, env: dict[str, str], jobs: list[Ge
             log.append(line.rstrip("\n"))
             if LOG_SAMPLE_START in line:
                 name = line.split(LOG_SAMPLE_START, 1)[1].strip().split()[0]
-                if name in names:
+                if name in names and name not in starts:
                     starts[name] = time.monotonic()
+                    if on_clip_start:
+                        on_clip_start(name)
         code = proc.wait()
     finally:
         timer.cancel()

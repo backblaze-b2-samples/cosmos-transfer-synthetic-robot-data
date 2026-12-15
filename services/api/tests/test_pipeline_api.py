@@ -95,3 +95,14 @@ def test_auto_selects_stub_without_cuda(monkeypatch):
     assert generators.select_generator()[0].kind == "cosmos"
     monkeypatch.setattr(settings, "cosmos_transfer_dir", "")
     assert generators.select_generator()[0].kind == "stub"
+
+
+@pytest.mark.parametrize("choice, commit", [("stub", "stub-v1"), ("cosmos", COSMOS_CODE_COMMIT)])
+def test_model_info_reports_the_active_generators_code(monkeypatch, choice, commit):
+    """The preset card shows these pins: a stub process must not claim the Cosmos commit."""
+    from app.service.model_info import model_info
+
+    monkeypatch.setattr(settings, "generator", choice)
+    info = model_info()
+    assert info.generator == choice
+    assert info.code_commit == commit

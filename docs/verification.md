@@ -80,7 +80,7 @@ thing to go look at, not the boot.
 - Backend: `services/api/tests/`
 - Repository scripts: `scripts/*.test.mjs` (`pnpm test:scripts`, Node's built-in test runner)
 - E2E: `apps/web/e2e/` with config in `apps/web/playwright.config.ts`
-- App verification specs: `apps/web/e2e/verify/` (gitignored), sharing the fixtures in `apps/web/e2e/fixtures/`
+- App verification specs: `apps/web/e2e/verify/` (gitignored and excluded from `pnpm lint`), sharing the fixtures in `apps/web/e2e/fixtures/`
 
 ## App verification specs
 
@@ -144,11 +144,11 @@ The tracked [`.pre-commit-config.yaml`](../.pre-commit-config.yaml) is an
 optional local guard for staged changes; CI remains the required enforcement
 path. Install the `pre-commit` command with your preferred isolated Python tool
 (for example, `pipx install pre-commit`), then enable the hooks so they run
-against staged changes on each commit:
+against staged changes on each commit. `pre-commit run` checks the currently staged files:
 
 ```bash
 pre-commit install
-pre-commit run            # check currently staged files
+pre-commit run
 ```
 
 Run `pre-commit validate-config` after editing the configuration. The hooks
@@ -182,15 +182,11 @@ only current server-only operation; add future backend-only routes to that test
 deliberately rather than letting them pass unnoticed.
 
 `pnpm verify` catches the same drift without a separate command: `pnpm test:api`
-includes the OpenAPI freshness test, and `pnpm test:web` includes the frontend
-route-contract test. This is intentionally a lightweight hand-written workflow;
-do not add full OpenAPI codegen until this first contract check proves
-insufficient.
-
-Scope: the check covers **routes** (path + verb), not payloads. Response and
-request *shapes* (and the hand-written mirrors of the Pydantic models in
-`packages/shared/src/types.ts`) are still synced by hand and unverified. See
-the tech-debt tracker.
+includes the OpenAPI freshness test, `pnpm test:web` includes the frontend
+route-contract test, and `pnpm gen:check` fails when the generated shared types
+(`packages/shared/src/generated/`), route registry or query keys are stale
+against the artifact. Request and response shapes are therefore checked too:
+regenerate them with `pnpm gen:api` after `pnpm contract:export`.
 
 ## Python dependency updates
 
@@ -278,7 +274,9 @@ Normal API tests deny socket connections and mock the B2 boundary in `/health`,
 so a populated developer `.env` cannot turn this gate into a live service test.
 To intentionally validate real connectivity with approved non-production
 credentials, run `RUN_LIVE_B2_TESTS=1 pnpm test:live:b2`. Without that explicit
-flag the live test skips, and it is never part of `pnpm verify` or CI.
+flag the live test skips, and it is never part of `pnpm verify` or CI. The live
+tests read the repo-root env file wherever pytest runs from: `Settings`
+anchors that path to its own file location rather than the working directory.
 
 The commands are deliberately composable: use the smaller commands while
 iterating, `pnpm verify` as the usual PR gate, and `pnpm verify:full` only when
@@ -327,14 +325,15 @@ no running backend, so they work in a fresh clone.
 One checkout supports one active `pnpm verify`: concurrent Next.js builds
 contend for `apps/web/.next/lock`. For parallel agents, give each run its own
 Git worktree checked out at the commit it needs to verify, then run setup and
-verification inside that worktree:
+verification inside that worktree. Use `HEAD` as `<target-commit>` to verify your
+current branch, and remove the worktree with the last command when you are done:
 
 ```bash
-git worktree add <path> <target-commit>   # e.g. HEAD to verify your current branch
+git worktree add <path> <target-commit>
 cd <path>
 pnpm run setup
 pnpm verify
-git worktree remove <path>                 # remove the worktree when done
+git worktree remove <path>
 ```
 
 This is also the recovery path for shared-checkout contention. If a terminated

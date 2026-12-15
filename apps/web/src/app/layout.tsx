@@ -31,10 +31,14 @@ export default function RootLayout({
               <SidebarProvider>
                 <TooltipProvider>
                   <AppSidebar />
-                  <div className="flex flex-1 flex-col">
+                  <div className="flex min-w-0 flex-1 flex-col">
                     <Header />
                     <HealthBanner />
-                    <main className="flex-1 overflow-auto p-6 lg:p-8">
+                    {/* min-w-0 + overflow-x-clip: wide content (a long label, an
+                        expanded manifest) can never widen the page, and clip (unlike
+                        auto) is not a scroll container, so sticky bars stick to the
+                        viewport. */}
+                    <main className="min-w-0 flex-1 overflow-x-clip p-6 lg:p-8">
                       {children}
                     </main>
                   </div>

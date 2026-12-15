@@ -45,6 +45,12 @@ export function EntryCard({ entry, allowReplay }: { entry: ManifestEntry; allowR
       </CardHeader>
       <CardContent className="p-5 space-y-4">
         <p className="text-sm">{entry.prompt}</p>
+        {/* Staging re-hashes every capture and fails the run on a mismatch. */}
+        <p className="text-xs text-muted-foreground">
+          Source SHA-256 verified{" "}
+          <code className="font-mono" title={entry.source_sha256}>{entry.source_sha256.slice(0, 12)}</code>
+          {" "}against the checksum recorded when the capture was seeded.
+        </p>
         <div className="grid gap-4 md:grid-cols-3">
           <StoredVideo objectKey={entry.source_key} label="Source capture" />
           {control && <StoredVideo objectKey={control.key} label="Edge control (model input)" />}
@@ -56,7 +62,7 @@ export function EntryCard({ entry, allowReplay }: { entry: ManifestEntry; allowR
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {Object.entries(entry.container_tags ?? {}).map(([k, v]) => (
-              <Badge key={k} variant="secondary" className="font-mono text-[11px] max-w-full truncate" title={v}>
+              <Badge key={k} variant="secondary" className="font-mono text-[11px] h-auto max-w-full whitespace-normal break-all text-left" title={v}>
                 {k}={v}
               </Badge>
             ))}
@@ -67,7 +73,7 @@ export function EntryCard({ entry, allowReplay }: { entry: ManifestEntry; allowR
             <Button variant="ghost" size="sm" className="px-0">Show full manifest entry</Button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <pre className="mt-2 max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">
+            <pre className="mt-2 max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
               {JSON.stringify(entry, null, 2)}
             </pre>
           </CollapsibleContent>

@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Throwaway verification specs (gitignored, see playwright.config.ts): not
+    // part of the app, so they never fail `pnpm lint` on a working checkout.
+    "e2e/verify/**",
   ]),
   // Generated shadcn/ui components: do not modify or lint strictly
   {
