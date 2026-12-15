@@ -27,10 +27,34 @@ app's own features instead of rebuilding the same shell. Storage is
 **Built on NVIDIA Cosmos.** Generation uses [NVIDIA Cosmos-Transfer2.5](https://github.com/nvidia-cosmos/cosmos-transfer2.5) models under the [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/).
 
 <!-- gen:begin readme-screenshots -->
+## What it looks like
 
+**Dataset library**: every synthetic run with its status, generator, clip count and the release it was published as.
+
+![Dataset library listing Cosmos generation runs with status, clip count and release](docs/images/dataset-library.png)
+
+**Captures**: the real robot captures staged in B2, each with its size, SHA-256 and license.
+
+![Captures tab listing robot captures with size, SHA-256 and license](docs/images/captures.png)
+
+**Run detail**: source capture, Canny edge control and the generated clip for one manifest entry, with the guardrail result and the synthetic tags read back from the MP4.
+
+![Run page showing the source capture, Canny edge control and generated clip side by side with lineage tags](docs/images/run-detail.png)
+
+**Release**: an immutable release prefix with the SHA-256 of every object, a checksum verify button and each clip's lineage.
+
+![Release page listing the objects in _SUCCESS.json with SHA-256 and the released clip with its lineage](docs/images/release-detail.png)
+
+**New run**: pick captures, describe each variation with a prompt and seed, and review the fixed generation preset before starting.
+
+![New run form with robot, session, source clips, prompt, seed and the fixed generation preset](docs/images/new-run.png)
 <!-- gen:end readme-screenshots -->
 
 ## Results
+
+**Generated clip**: a 4 s Cosmos-Transfer2.5-2B variation of the fixture capture (seed 2025, guardrail passed), tagged `synthetic=true` in its MP4 container.
+
+[![Frame from the generated synthetic clip of two robot arms handling blue fabric on a couch](docs/images/result-generated-clip.png)](docs/media/cosmos-generated-clip.mp4)
 
 Every clip in a release traces back to the real capture it came from:
 
@@ -67,7 +91,7 @@ A synthetic dataset is only as trustworthy as its paper trail. B2 keeps captures
 
 Needs Node 20+, pnpm 10+, Python 3.12 and a B2 bucket with an application key ([docs/setup-b2.md](docs/setup-b2.md)).
 
-`pnpm run setup` installs dependencies and creates the repo-root env file for your B2 keys; then `pnpm fixtures:fetch` seeds the pinned fixture clip into your bucket. `pnpm dev` serves the app at http://localhost:3000 (or http://127.0.0.1:3000), bound to this machine only.
+`pnpm run setup` installs dependencies and creates the repo-root env file for your B2 keys; then `pnpm fixtures:fetch` seeds the pinned fixture clip into your bucket. `pnpm dev` serves the app at http://localhost:3000, bound to this machine only.
 
 ```bash
 git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
@@ -77,7 +101,7 @@ pnpm fixtures:fetch
 pnpm dev
 ```
 
-Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip, type a prompt and seed (the placeholders show an example), and the run completes in seconds with placeholder clips handled exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a first 4 s 640x480 clip takes about 20 minutes on an A100, mostly one-time model load (see [Limits](#limits)).
+Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip, type a prompt and seed, and the run completes in seconds with placeholder clips handled exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a first 4 s clip takes about 20 minutes on an A100, mostly model load (see [Limits](#limits)).
 
 Step by step, from clone to verified release: [docs/walkthrough.md](docs/walkthrough.md).
 
@@ -87,11 +111,10 @@ Expected output: a run under `robot-data/synthetic/<run>/` (`controls/`, `clips/
 
 Use it when a few real robot captures must become a larger training set and every synthetic clip must stay auditable: capture, control, prompt, seed and exact model. It fits one GPU and one writer per bucket prefix. It does not train, schedule multi-GPU batches, use controls other than Canny edge, or run Isaac Sim; the guardrails cannot be disabled.
 
-## Limits
+### Limits
 
 - The generation preset is fixed: edge threshold `medium`, control weight 1.0, guidance 3, 35 steps, 93-frame chunks, input resolution kept.
-- The "about 20 minutes on an A100" figure (1,180 s measured for one clip) is mostly one-time model and guardrail load; denoising was about 8.6 min per clip, so extra clips in the same run cost far less. Longer or larger clips take longer and need more GPU memory.
-- Generation is CUDA-only; other machines run the stub generator.
+- Model and guardrail load is paid once per run, so extra clips cost far less than the first. Longer or larger clips take longer and need more GPU memory.
 - One GPU, one job at a time: runs queue in one in-process worker.
 
 ## FAQ

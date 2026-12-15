@@ -53,5 +53,11 @@
   ],
   "attribution_token": "b2ai-cosmos-synthetic-data-releases",
   "repo": { "org": "backblaze-b2-samples", "name": "cosmos-transfer-synthetic-robot-data" },
-  "screenshots": []
+  "screenshots": [
+    { "path": "docs/images/dataset-library.png", "alt": "Dataset library listing Cosmos generation runs with status, clip count and release", "caption": "**Dataset library**: every synthetic run with its status, generator, clip count and the release it was published as." },
+    { "path": "docs/images/captures.png", "alt": "Captures tab listing robot captures with size, SHA-256 and license", "caption": "**Captures**: the real robot captures staged in B2, each with its size, SHA-256 and license." },
+    { "path": "docs/images/run-detail.png", "alt": "Run page showing the source capture, Canny edge control and generated clip side by side with lineage tags", "caption": "**Run detail**: source capture, Canny edge control and the generated clip for one manifest entry, with the guardrail result and the synthetic tags read back from the MP4." },
+    { "path": "docs/images/release-detail.png", "alt": "Release page listing the objects in _SUCCESS.json with SHA-256 and the released clip with its lineage", "caption": "**Release**: an immutable release prefix with the SHA-256 of every object, a checksum verify button and each clip's lineage." },
+    { "path": "docs/images/new-run.png", "alt": "New run form with robot, session, source clips, prompt, seed and the fixed generation preset", "caption": "**New run**: pick captures, describe each variation with a prompt and seed, and review the fixed generation preset before starting." }
+  ]
 }
