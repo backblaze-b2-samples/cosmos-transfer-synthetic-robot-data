@@ -26,7 +26,7 @@ Generate fixed-seed synthetic variations of real captures with NVIDIA Cosmos-Tra
 - The fixed preset: guidance 3, 35 steps, resolution "720" with `keep_input_resolution`, 93 frames per chunk, 1 conditional frame, edge weight 1.0, threshold `medium`, the upstream default negative prompt
 
 ## Outputs
-- `RunRecord` at `robot-data/synthetic/<run>/run.json`, updated at each status
+- `RunRecord` at `robot-data/synthetic/<run>/run.json`, updated at each status and as each clip starts: `stage_started_at` (set on every status change), `clips_total` (sources times variations) and `clips_started` (clip i of N, from the stub loop or each Cosmos "Processing sample" line)
 - `logs/generation.log` (always, pass or fail)
 - After the gate passes: labeled clips under `clips/`, `manifest.jsonl`
 
@@ -47,11 +47,12 @@ Generate fixed-seed synthetic variations of real captures with NVIDIA Cosmos-Tra
 
 ## UX States (if applicable)
 - Empty: no captures -> the form says to choose a robot and session; the library explains how to seed
-- Loading: status badge with spinner; `/run` polls every 2 s until `complete` or `failed`
+- Loading: status badge with spinner plus a live `role="status"` line with the stage, clip i of N and elapsed times (`RunProgress`, `lib/run-status.ts::runProgressText`); `/run` polls every 2 s until `complete` or `failed`
+- `GET /model` reports the active generator's `code_repo` and `code_commit` (`stub-v1` for the stub), and the preset card heading says guardrails do not apply to the stub
 - Error: failed runs show the recorded reason; the generation log stays linked
 
 ## Verification
-- Test files: `services/api/tests/test_cosmos_generator.py`, `test_manifest_and_gate.py`, `test_pipeline_releases.py`, `test_pipeline_api.py`; `live_tests/test_cosmos_gpu.py` (GPU)
+- Test files: `services/api/tests/test_cosmos_generator.py`, `test_manifest_and_gate.py`, `test_pipeline_releases.py`, `test_pipeline_api.py`, `test_run_progress.py`; `apps/web/src/lib/run-progress.test.ts`, `new-run-schema.test.ts`, `preset-heading.test.ts`, `apps/web/e2e/run-and-release-pages.spec.ts`; `live_tests/test_cosmos_gpu.py` (GPU)
 - Required cases: `--no-keep-going` and all specs in one call; `HF_HUB_OFFLINE=1`, `UV_OFFLINE=1` and no `COSMOS_SMOKE` in the child; each preflight refusal names its next step; commit mismatch; missing snapshot or drifted `refs/main`; each gate failure; a blocked run writes no clip and no manifest
 - Focused verify command: `cd services/api && .venv/bin/python -m pytest tests/test_cosmos_generator.py tests/test_manifest_and_gate.py`
 - Default pre-PR verify command: `pnpm verify`

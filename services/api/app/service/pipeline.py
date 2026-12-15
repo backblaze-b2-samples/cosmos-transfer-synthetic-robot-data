@@ -40,6 +40,8 @@ def _now() -> datetime:
 
 
 def _save(store: ObjectStore, record: RunRecord, **changes) -> RunRecord:
+    if changes.get("status", record.status) != record.status:
+        changes.setdefault("stage_started_at", _now())
     with WRITE_LOCK:
         updated = record.model_copy(update=changes)
         run_store.save_record(store, updated)
@@ -126,12 +128,17 @@ def execute(store: ObjectStore, gen: Generator, run_id: str) -> RunRecord:
             SourceClip(key=c.key, sha256=c.sha256, license=c.license) for c in staged])
         controls = _controls(store, record, staged, work)
 
-        record = _save(store, record, status="generating")
+        jobs = _jobs(record, staged, work / "controls")
+        record = _save(store, record, status="generating", clips_total=len(jobs), clips_started=0)
         problems = gen.preflight()
         if problems:
             raise ServiceError("preflight failed: " + "; ".join(problems))
-        jobs = _jobs(record, staged, work / "controls")
-        outcome = gen.generate([j for j, _ in jobs], work / "generated")
+
+        def clip_started(_clip_id: str) -> None:
+            nonlocal record
+            record = _save(store, record, clips_started=record.clips_started + 1)
+
+        outcome = gen.generate([j for j, _ in jobs], work / "generated", clip_started)
         run_store.save_log(store, run_id, outcome.log_text)
         guard = guardrail.evaluate(gen.kind, outcome, [j.clip_id for j, _ in jobs])
 

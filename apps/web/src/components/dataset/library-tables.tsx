@@ -19,9 +19,12 @@ import { StatusBadge } from "@/components/dataset/status-badge";
 import { useCaptures, useReleases, useRuns } from "@/lib/queries";
 import { formatDate, humanizeBytes } from "@/lib/utils";
 
-function Loading() {
+function Loading({ what }: { what: string }) {
   return (
     <div className="space-y-2" aria-busy="true">
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading {what} from B2...
+      </p>
       <Skeleton className="h-9 w-full" />
       <Skeleton className="h-9 w-full" />
       <Skeleton className="h-9 w-full" />
@@ -39,7 +42,7 @@ function when(iso: string | null | undefined) {
 
 export function CapturesTable() {
   const { data, isLoading, error, refetch } = useCaptures();
-  if (isLoading) return <Loading />;
+  if (isLoading) return <Loading what="captures" />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!data?.length) {
     return (
@@ -82,7 +85,7 @@ export function CapturesTable() {
 
 export function RunsTable() {
   const { data, isLoading, error, refetch } = useRuns();
-  if (isLoading) return <Loading />;
+  if (isLoading) return <Loading what="runs" />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!data?.length) {
     return (
@@ -130,7 +133,7 @@ export function RunsTable() {
 
 export function ReleasesTable() {
   const { data, isLoading, error, refetch } = useReleases();
-  if (isLoading) return <Loading />;
+  if (isLoading) return <Loading what="releases" />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!data?.length) {
     return (

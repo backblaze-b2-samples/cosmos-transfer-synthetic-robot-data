@@ -74,7 +74,9 @@ or the run fails.
 
 1. Implement `kind`, `model`, `model_revision`, `code_repo`, `code_commit`,
    `model_license`, `preflight()` and `generate()`. `generate()` returns a
-   `GenerationOutcome` with one output path per clip id and the full log text.
+   `GenerationOutcome` with one output path per clip id and the full log text,
+   and calls its optional `on_clip_start(clip_id)` as each clip starts (the run
+   page's "clip i of N").
 2. Add its passing guardrail status to `GuardrailStatus` and to
    `PASSING_GUARDRAIL` in `services/api/app/service/releases.py`, and teach
    `services/api/app/service/guardrail.py` to read its log. A generator with no

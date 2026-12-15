@@ -2,8 +2,9 @@ import { ShieldCheck } from "lucide-react";
 
 import type { ModelInfo } from "@cosmos-transfer-synthetic-robot-data/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { presetHeading } from "@/lib/run-status";
 
-/** The fixed generation preset and pinned model, read-only. */
+/** The fixed generation preset and the active generator's code pin, read-only. */
 export function PresetSummary({ model }: { model: ModelInfo }) {
   const p = model.preset;
   const rows: [string, string][] = [
@@ -17,7 +18,7 @@ export function PresetSummary({ model }: { model: ModelInfo }) {
     <Card>
       <CardHeader className="border-b border-border py-4 px-5">
         <CardTitle className="card-title flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4" aria-hidden /> Fixed preset, guardrails always on
+          <ShieldCheck className="h-4 w-4" aria-hidden /> {presetHeading(model.generator)}
         </CardTitle>
       </CardHeader>
       <CardContent className="p-5">

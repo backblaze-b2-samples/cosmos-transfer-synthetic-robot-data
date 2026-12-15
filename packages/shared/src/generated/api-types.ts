@@ -307,6 +307,10 @@ export interface ReplayComparison {
 }
 
 export interface RunRecord {
+  /** Clips the generator has started so far: clip i of clips_total. */
+  clips_started: number;
+  /** Clips this run generates (sources x variations), once known. */
+  clips_total: number | null;
   created_at: string;
   entries: ManifestEntry[];
   error: string | null;
@@ -323,6 +327,8 @@ export interface RunRecord {
   run_id: string;
   session: string;
   sources: SourceClip[];
+  /** When the current status began; set on every stage change. */
+  stage_started_at: string | null;
   started_at: string | null;
   status: string;
   variations: Variation[];

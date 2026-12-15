@@ -30,7 +30,7 @@ Keep the two per-browser preferences of the app: the color theme and the dataset
 ## Flow
 - The form opens pre-filled once `next-themes` has resolved the theme on the client.
 - Save applies the theme and stores the dataset name. If storage is blocked, the toast says the theme changed but the name did not persist.
-- Opening the Publish dialog on a run reads the stored name as its starting value; the user can still change it.
+- Opening the Publish dialog on a run reads the stored name as its starting value; with none stored it starts from `<robot>-<session>-synthetic`. The user can still change it.
 
 ## Edge Cases
 - Stored dataset name that is not a valid slug -> treated as empty

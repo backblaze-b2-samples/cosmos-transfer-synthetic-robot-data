@@ -26,44 +26,29 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { PresetSummary } from "@/components/dataset/preset-summary";
 import {
-  EMPTY_VARIATION,
+  fromRun,
+  newRunDefaults,
   newRunSchema,
+  newVariation,
+  selectionChange,
   toCreateRunRequest,
   type NewRunValues,
 } from "@/lib/new-run-schema";
 import { useCaptures, useCreateRun, useModelInfo } from "@/lib/queries";
 
-const DEFAULTS: NewRunValues = {
-  name: "",
-  robot: "",
-  session: "",
-  sourceKeys: [],
-  variations: [{ ...EMPTY_VARIATION }],
-};
-
-/** "Use these settings" from an existing run: inputs only, never its outputs. */
-function fromRun(run: RunRecord): NewRunValues {
-  return {
-    name: "",
-    robot: run.robot,
-    session: run.session,
-    sourceKeys: run.sources.map((s) => s.key),
-    variations: run.variations.map((v) => ({
-      prompt: v.prompt,
-      negativePrompt: v.negative_prompt ?? "",
-      seed: String(v.seed),
-    })),
-  };
-}
-
-export function NewRunForm({ template }: { template?: RunRecord }) {
+export function NewRunForm({ template, defaultSeed }: { template?: RunRecord; defaultSeed?: number }) {
   const router = useRouter();
   const createRun = useCreateRun();
   const { data: model } = useModelInfo();
   const { data: captures = [] } = useCaptures();
-  const form = useForm<NewRunValues>({ resolver: zodResolver(newRunSchema), defaultValues: DEFAULTS });
+  const form = useForm<NewRunValues>({ resolver: zodResolver(newRunSchema), defaultValues: newRunDefaults(defaultSeed) });
   const variations = useFieldArray({ control: form.control, name: "variations" });
   const prefilled = useRef(false);
+  const applySelection = (field: "robot" | "session", value: string) => {
+    const patch = selectionChange(field, value, captures, form.getValues("robot"));
+    if (!patch) return;
+    for (const [key, v] of Object.entries(patch)) form.setValue(key as keyof NewRunValues, v as never);
+  };
 
   useEffect(() => {
     if (template && !prefilled.current) {
@@ -122,11 +107,7 @@ export function NewRunForm({ template }: { template?: RunRecord }) {
               <FormField control={form.control} name="robot" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Robot</FormLabel>
-                  <Select value={field.value} onValueChange={(v) => {
-                    field.onChange(v);
-                    form.setValue("session", "");
-                    form.setValue("sourceKeys", []);
-                  }}>
+                  <Select value={field.value} onValueChange={(v) => applySelection("robot", v)}>
                     <FormControl><SelectTrigger className="w-full"><SelectValue placeholder="Choose a robot" /></SelectTrigger></FormControl>
                     <SelectContent>
                       {robots.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
@@ -138,10 +119,7 @@ export function NewRunForm({ template }: { template?: RunRecord }) {
               <FormField control={form.control} name="session" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Session</FormLabel>
-                  <Select value={field.value} disabled={!robot} onValueChange={(v) => {
-                    field.onChange(v);
-                    form.setValue("sourceKeys", []);
-                  }}>
+                  <Select value={field.value} disabled={!robot} onValueChange={(v) => applySelection("session", v)}>
                     <FormControl><SelectTrigger className="w-full"><SelectValue placeholder="Choose a session" /></SelectTrigger></FormControl>
                     <SelectContent>
                       {sessions.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -200,7 +178,7 @@ export function NewRunForm({ template }: { template?: RunRecord }) {
                   <FormItem>
                     <FormLabel>Prompt</FormLabel>
                     <FormControl>
-                      <Textarea rows={3} placeholder="The same two robot arms folding blue fabric, under warm evening light" {...field} />
+                      <Textarea rows={3} placeholder="Describe the scene to generate" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -215,15 +193,15 @@ export function NewRunForm({ template }: { template?: RunRecord }) {
                 <FormField control={form.control} name={`variations.${index}.seed`} render={({ field }) => (
                   <FormItem>
                     <FormLabel>Seed</FormLabel>
-                    <FormControl><Input inputMode="numeric" className="w-40 font-mono" placeholder="2025" {...field} /></FormControl>
-                    <FormDescription>Fixed seeds make every clip reproducible from its manifest entry.</FormDescription>
+                    <FormControl><Input inputMode="numeric" className="w-40 font-mono" {...field} /></FormControl>
+                    <FormDescription>A whole number from 0 to 2147483647. Fixed seeds make every clip reproducible from its manifest entry.</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )} />
               </div>
             ))}
             {variations.fields.length < 4 && (
-              <Button type="button" variant="outline" size="sm" onClick={() => variations.append({ ...EMPTY_VARIATION })}>
+              <Button type="button" variant="outline" size="sm" onClick={() => variations.append(newVariation(defaultSeed))}>
                 <Plus className="h-3.5 w-3.5" aria-hidden /> Add variation
               </Button>
             )}
@@ -232,7 +210,9 @@ export function NewRunForm({ template }: { template?: RunRecord }) {
 
         {model && <PresetSummary model={model} />}
 
-        <div className="flex justify-end">
+        {/* Sticky so the primary action stays in view on a long form. */}
+        <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-end gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
+          <span className="text-xs text-muted-foreground">One GPU job runs at a time.</span>
           <Button type="submit" disabled={createRun.isPending}>
             {createRun.isPending ? "Queuing..." : "Start run"}
           </Button>

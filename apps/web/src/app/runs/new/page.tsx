@@ -4,13 +4,17 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { NewRunForm } from "@/components/dataset/new-run-form";
-import { useRun } from "@/lib/queries";
+import { useModelInfo, useRun } from "@/lib/queries";
 
 function NewRun() {
   const from = useSearchParams().get("from") ?? undefined;
   const { data: template, isLoading } = useRun(from);
-  if (from && isLoading) return <p className="text-sm text-muted-foreground">Loading run settings...</p>;
-  return <NewRunForm template={template} />;
+  // The form's default seed is the API preset's, so wait for it once.
+  const { data: model, isLoading: modelLoading } = useModelInfo();
+  if ((from && isLoading) || modelLoading) {
+    return <p className="text-sm text-muted-foreground">Loading run settings...</p>;
+  }
+  return <NewRunForm template={template} defaultSeed={model?.preset.default_seed} />;
 }
 
 export default function NewRunPage() {

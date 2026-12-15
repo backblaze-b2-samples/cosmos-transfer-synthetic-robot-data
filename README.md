@@ -68,10 +68,12 @@ git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robo
 cd cosmos-transfer-synthetic-robot-data
 pnpm run setup        # deps + API venv; creates the repo-root env file: add your B2 keys
 pnpm fixtures:fetch   # after the keys are in: seeds the pinned fixture clip into your bucket
-pnpm dev              # http://localhost:3000
+pnpm dev              # http://localhost:3000 (127.0.0.1 and the printed Network URL work too)
 ```
 
-Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01`, add a prompt and seed, and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a 4 s 640x480 clip takes about 10 minutes on an A100 (see [Limits](#limits)).
+Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip (the prompt and seed come pre-filled), and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a 4 s 640x480 clip takes about 10 minutes on an A100 (see [Limits](#limits)).
+
+The step-by-step main workflow, from a fresh clone to a verified release, is in [docs/walkthrough.md](docs/walkthrough.md).
 
 Expected output: a run under `robot-data/synthetic/<run>/` with `controls/`, `clips/`, `manifest.jsonl` and `logs/`; after **Publish release**, `robot-data/releases/<dataset>/v1/` with `_SUCCESS.json`. To clean up, delete unpublished runs from their page. To remove everything (releases included), delete only the prefix, never the bucket: `b2 rm --recursive --versions b2://<bucket>/robot-data/` ([B2 CLI](https://www.backblaze.com/docs/cloud-storage-command-line-tools)), or the `robot-data/` folder in the B2 web console.
 
@@ -132,4 +134,4 @@ Code: [MIT](LICENSE). The repository license does not cover the model weights; t
 | google/siglip-so400m-patch14-384 | `9fdffc58afc957d1a03a25b10dba0329ab15c2a3` | Apache-2.0 |
 | google/siglip2-so400m-patch16-naflex | `cc24074f717b612951c2dead130904ab9b65a81e` | Apache-2.0 |
 
-Fixture: `assets/robot_example/robot_input.mp4` from cosmos-transfer2.5 at the pinned commit (Apache-2.0), downloaded at run time and verified by SHA-256; no video is committed here. boto3, OpenCV, imageio-ffmpeg and the FFmpeg binary it bundles: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Fixture: `assets/robot_example/robot_input.mp4` from cosmos-transfer2.5 at the pinned commit (Apache-2.0), committed as `examples/cosmos-fixture-clip/robot_input.mp4` (license and source in [ASSETS.md](ASSETS.md)); `pnpm fixtures:fetch` downloads the same clip and verifies it by SHA-256. boto3, OpenCV, imageio-ffmpeg and the FFmpeg binary it bundles: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

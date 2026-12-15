@@ -18,16 +18,16 @@ class PassingCosmos(StubGenerator):
     model = "fake/cosmos"
     model_revision = "f" * 40
 
-    def generate(self, jobs, work_dir):
-        out = super().generate(jobs, work_dir)
+    def generate(self, jobs, work_dir, on_clip_start=None):
+        out = super().generate(jobs, work_dir, on_clip_start)
         out.log_text = "".join(f"Processing sample {j.clip_id}\n{LOG_PASS_PROMPT}\n"
                                f"{LOG_PASS_VIDEO}\n" for j in jobs)
         return out
 
 
 class BlockedCosmos(PassingCosmos):
-    def generate(self, jobs, work_dir):
-        out = super().generate(jobs, work_dir)
+    def generate(self, jobs, work_dir, on_clip_start=None):
+        out = super().generate(jobs, work_dir, on_clip_start)
         out.log_text += "CRITICAL Guardrail blocked generation. Video\n"
         out.exit_code = 1
         return out

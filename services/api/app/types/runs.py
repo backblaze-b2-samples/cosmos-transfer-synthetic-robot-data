@@ -140,6 +140,15 @@ class RunRecord(ResponseModel):
     created_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    stage_started_at: datetime | None = Field(
+        default=None, description="When the current status began; set on every stage change."
+    )
+    clips_total: int | None = Field(
+        default=None, description="Clips this run generates (sources x variations), once known."
+    )
+    clips_started: int = Field(
+        default=0, description="Clips the generator has started so far: clip i of clips_total."
+    )
 
 
 class RunSummary(ResponseModel):

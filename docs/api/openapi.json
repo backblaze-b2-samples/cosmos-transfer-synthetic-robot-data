@@ -1222,6 +1222,24 @@
       },
       "RunRecord": {
         "properties": {
+          "clips_started": {
+            "default": 0,
+            "description": "Clips the generator has started so far: clip i of clips_total.",
+            "title": "Clips Started",
+            "type": "integer"
+          },
+          "clips_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Clips this run generates (sources x variations), once known.",
+            "title": "Clips Total"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1324,6 +1342,19 @@
             "title": "Sources",
             "type": "array"
           },
+          "stage_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the current status began; set on every stage change.",
+            "title": "Stage Started At"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -1375,7 +1406,10 @@
           "released_as",
           "created_at",
           "started_at",
-          "finished_at"
+          "finished_at",
+          "stage_started_at",
+          "clips_total",
+          "clips_started"
         ],
         "title": "RunRecord",
         "type": "object"

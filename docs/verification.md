@@ -80,7 +80,7 @@ thing to go look at, not the boot.
 - Backend: `services/api/tests/`
 - Repository scripts: `scripts/*.test.mjs` (`pnpm test:scripts`, Node's built-in test runner)
 - E2E: `apps/web/e2e/` with config in `apps/web/playwright.config.ts`
-- App verification specs: `apps/web/e2e/verify/` (gitignored), sharing the fixtures in `apps/web/e2e/fixtures/`
+- App verification specs: `apps/web/e2e/verify/` (gitignored and excluded from `pnpm lint`), sharing the fixtures in `apps/web/e2e/fixtures/`
 
 ## App verification specs
 
@@ -278,7 +278,9 @@ Normal API tests deny socket connections and mock the B2 boundary in `/health`,
 so a populated developer `.env` cannot turn this gate into a live service test.
 To intentionally validate real connectivity with approved non-production
 credentials, run `RUN_LIVE_B2_TESTS=1 pnpm test:live:b2`. Without that explicit
-flag the live test skips, and it is never part of `pnpm verify` or CI.
+flag the live test skips, and it is never part of `pnpm verify` or CI. The live
+tests read the repo-root env file wherever pytest runs from: `Settings`
+anchors that path to its own file location rather than the working directory.
 
 The commands are deliberately composable: use the smaller commands while
 iterating, `pnpm verify` as the usual PR gate, and `pnpm verify:full` only when

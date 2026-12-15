@@ -35,9 +35,9 @@ class PreflightCosmos(PassingCosmos):
 
     preflight = CosmosGenerator.preflight
 
-    def generate(self, jobs, work_dir):
+    def generate(self, jobs, work_dir, on_clip_start=None):
         self.generated = True
-        return super().generate(jobs, work_dir)
+        return super().generate(jobs, work_dir, on_clip_start)
 
 
 def _all_checks_pass(monkeypatch):

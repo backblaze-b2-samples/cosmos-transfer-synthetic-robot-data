@@ -13,6 +13,7 @@ from app.config.cosmos import COSMOS_ATTRIBUTION
 from app.repo import keys, release_store, run_store
 from app.repo.object_store import ObjectStore, get_object_store
 from app.service.errors import WRITE_LOCK, ConflictError, NotFoundError
+from app.service.fanout import parallel_map
 from app.service.manifest import assert_complete
 from app.service.runs import get_run
 from app.types import (
@@ -101,19 +102,23 @@ def publish(req: PublishReleaseRequest, *, store: ObjectStore | None = None) -> 
 def list_releases(dataset: str | None = None, *, store: ObjectStore | None = None) -> list[ReleaseSummary]:
     s = _store(store)
     names = [dataset] if dataset else release_store.datasets(s)
-    out = []
-    for name in names:
-        for version in release_store.versions(s, name):
-            prefix = keys.release_prefix(name, version)
-            success = release_store.read_success(s, name, version)
-            if success is None:
-                out.append(ReleaseSummary(dataset=name, version=version, prefix=prefix,
-                                          object_count=len(s.list_objects(prefix)), complete=False))
-            else:
-                out.append(ReleaseSummary(dataset=name, version=version, prefix=prefix,
-                                          run_id=success.run_id, object_count=success.object_count,
-                                          created_at=success.created_at, complete=True))
-    return out
+
+    def summary(release: tuple[str, int]) -> ReleaseSummary:
+        name, version = release
+        prefix = keys.release_prefix(name, version)
+        success = release_store.read_success(s, name, version)
+        if success is None:
+            return ReleaseSummary(dataset=name, version=version, prefix=prefix,
+                                  object_count=len(s.list_objects(prefix)), complete=False)
+        return ReleaseSummary(dataset=name, version=version, prefix=prefix,
+                              run_id=success.run_id, object_count=success.object_count,
+                              created_at=success.created_at, complete=True)
+
+    # One listing per dataset and one _SUCCESS.json read per version, concurrent,
+    # in dataset then version order.
+    per_dataset = parallel_map(lambda name: release_store.versions(s, name), names)
+    pairs = [(name, v) for name, vs in zip(names, per_dataset, strict=True) for v in vs]
+    return parallel_map(summary, pairs)
 
 
 def _success_or_404(s: ObjectStore, dataset: str, version: int) -> ReleaseSuccess:

@@ -55,3 +55,18 @@ Known tech debt items. Agents update this when they discover or create tech debt
 | Custom `FileNotFoundError` shadowed the built-in | Renamed to `FileNotFoundServiceError` |
 | Dropzone accepted any file type client-side | `accept` allow-list mirroring backend `ALLOWED_TYPES` (tested for drift) |
 | No test harness for feature specs | pytest suite across upload, files, activity, errors, validation, rate limit, pagination |
+
+## 2026-12-15 — verify
+
+- Dataset library (/) — opens on the Runs tab → captures, the first input, are not the default tab (A/10-library-runs.png)
+- Run page — an unnamed run shows its id as the h1 and again beside the badge → redundant header (B/01-run-midwait.png)
+- Publish dialog — publishing to an existing dataset name silently creates the next version → no warning that it appends to an existing dataset (B/10-publishing.png)
+- Library Runs tab — the Release column is plain text → no direct link from a run row to its release (A-r1/10-run-done.png)
+- Captures tab — no upload control; captures are seeded only by CLI → a user cannot add their own capture from the UI (A-r1/31-captures-tab.png)
+- Release page — guardrail badge shows bare `not-applicable-stub` → missing "guardrail:" label as on the run page (C-r1/08-release.png)
+- Unknown run page — only a Retry button in the body → no link back to the library (sidebar works) (B-r2/07-bogus-run.png)
+- Unknown release page — only a Retry button in the body → no link to the releases list (sidebar works) (B-r2/08-bogus-release.png)
+- Publish dialog — only feedback during publish is a disabled "Publishing..." label → no spinner or stage if a slow bucket takes longer (B-r2/11-publishing.png)
+- Dataset library — runs and releases listed as text rows with no media → clip previews only on run and release pages (B-r2/06-library.png)
+- Library Runs tab at 390px — table scrolls inside the card, Release column hidden → no hint that more columns exist on phones (A-r2/50-phone-home.png)
+- Run page at 390px — Replay button extends about 5px past the clip card edge → minor overflow on phones (A-r2/73-phone-replay-edge.png)

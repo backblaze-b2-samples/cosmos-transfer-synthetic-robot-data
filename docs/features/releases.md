@@ -5,7 +5,7 @@
 Turn a complete run into a versioned dataset that cannot change after a team trains on it, with a SHA-256 for every object so anyone can check that.
 
 ## Used By
-- UI: Publish dialog on `/run`, Releases tab on `/`, `/release?dataset=&version=` (detail and Verify)
+- UI: Publish dialog on `/run`, Releases tab on `/`, `/release?dataset=&version=` (detail with an inline player per released clip, and Verify)
 - API: `POST /releases` (201), `GET /releases`, `GET /releases/{dataset}/v{version}`, `POST /releases/{dataset}/v{version}/verify`
 - CLI: `pnpm data publish`, `pnpm data releases`, `pnpm data verify`
 
@@ -42,7 +42,8 @@ Turn a complete run into a versioned dataset that cannot change after a team tra
 
 ## UX States (if applicable)
 - Empty: Releases tab explains how to publish
-- Loading: skeleton
+- Loading: skeleton with a "Loading releases from B2..." status line
+- Publish dialog: starts from the Settings default name, else `<robot>-<session>-synthetic` (`apps/web/src/lib/dataset-name.ts`); an invalid name shows why under the field (linked with `aria-describedby`) and that Publish stays disabled until it is valid
 - Error: `ErrorState`; Verify shows a destructive alert listing each mismatched, missing or unexpected key
 
 ## Verification

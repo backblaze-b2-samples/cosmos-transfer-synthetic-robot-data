@@ -28,10 +28,13 @@ def load_record(store: ObjectStore, run_id: str) -> RunRecord | None:
 
 
 def list_run_ids(store: ObjectStore) -> list[str]:
-    """Run ids that have a `run.json`, newest first."""
+    """Run id prefixes under `synthetic/`, newest first.
+
+    One delimited listing (one prefix per run) instead of listing every clip and
+    control; a prefix without `run.json` reads back as None in `load_record`.
+    """
     root = keys.synthetic_root()
-    ids = [o.key[len(root):].split("/", 1)[0] for o in store.list_objects(root)
-           if o.key.endswith("/run.json")]
+    ids = [p[len(root):].rstrip("/") for p in store.list_prefixes(root)]
     return sorted({i for i in ids if keys.is_run_id(i)}, reverse=True)
 
 

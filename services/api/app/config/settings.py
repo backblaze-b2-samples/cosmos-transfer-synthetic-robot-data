@@ -21,6 +21,12 @@ PLACEHOLDER_VALUES: frozenset[str] = frozenset(
     entry["placeholder"] for entry in _B2_VARS["required"] if entry.get("placeholder")
 )
 
+# services/api/app/config/settings.py -> repo root is four levels up. A deploy
+# that ships only services/api has no repo root above it; there the path does
+# not exist and pydantic-settings skips it.
+_API_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT_ENV = _API_ROOT.parents[1] / ".env" if len(_API_ROOT.parents) > 1 else _API_ROOT / ".env"
+
 
 class Settings(BaseSettings):
     # Standard B2 names (B2_APPLICATION_KEY_ID, B2_APPLICATION_KEY,
@@ -125,8 +131,14 @@ class Settings(BaseSettings):
     # ValidationError at import time. That would replace main.py's actionable
     # "missing required B2 configuration" startup message with a traceback, so
     # unknown keys are ignored here and the required set is validated there.
+    #
+    # The repo-root env file is anchored to this file's path, not the cwd: the
+    # pnpm test scripts run pytest from services/api and never import main.py
+    # (whose load_dotenv fills os.environ), so a cwd-relative name found
+    # nothing there. A cwd-relative file is still read second, for deploys that
+    # ship only services/api with their own env file.
     model_config = {
-        "env_file": ".env",
+        "env_file": (_REPO_ROOT_ENV, ".env"),
         "env_file_encoding": "utf-8",
         "extra": "ignore",
     }
