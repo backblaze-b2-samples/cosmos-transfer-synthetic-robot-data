@@ -181,10 +181,10 @@ release a major.
 
 Cut a release when external documentation is about to be written or refreshed,
 and when a breaking change has landed. Classify by reading the range, not the
-commit prefixes: a breaking change can land under a `feat:` or `fix:` message:
+commit prefixes: a breaking change can land under a `feat:` or `fix:` message. List the range with the first command below and classify it against the table above, then tag and release:
 
 ```bash
-git log --oneline <last-tag>..main   # classify against the table above
+git log --oneline <last-tag>..main
 git tag v1.1.0 && git push origin v1.1.0
 gh release create v1.1.0 --generate-notes
 ```

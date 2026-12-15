@@ -144,11 +144,11 @@ The tracked [`.pre-commit-config.yaml`](../.pre-commit-config.yaml) is an
 optional local guard for staged changes; CI remains the required enforcement
 path. Install the `pre-commit` command with your preferred isolated Python tool
 (for example, `pipx install pre-commit`), then enable the hooks so they run
-against staged changes on each commit:
+against staged changes on each commit. `pre-commit run` checks the currently staged files:
 
 ```bash
 pre-commit install
-pre-commit run            # check currently staged files
+pre-commit run
 ```
 
 Run `pre-commit validate-config` after editing the configuration. The hooks
@@ -329,14 +329,15 @@ no running backend, so they work in a fresh clone.
 One checkout supports one active `pnpm verify`: concurrent Next.js builds
 contend for `apps/web/.next/lock`. For parallel agents, give each run its own
 Git worktree checked out at the commit it needs to verify, then run setup and
-verification inside that worktree:
+verification inside that worktree. Use `HEAD` as `<target-commit>` to verify your
+current branch, and remove the worktree with the last command when you are done:
 
 ```bash
-git worktree add <path> <target-commit>   # e.g. HEAD to verify your current branch
+git worktree add <path> <target-commit>
 cd <path>
 pnpm run setup
 pnpm verify
-git worktree remove <path>                 # remove the worktree when done
+git worktree remove <path>
 ```
 
 This is also the recovery path for shared-checkout contention. If a terminated

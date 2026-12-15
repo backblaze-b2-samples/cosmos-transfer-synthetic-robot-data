@@ -63,12 +63,14 @@ A synthetic dataset is only as trustworthy as its paper trail. B2 keeps the sour
 
 Needs Node 20+, pnpm 10+, Python 3.12 and a B2 bucket with an application key ([docs/setup-b2.md](docs/setup-b2.md)).
 
+`pnpm run setup` installs the dependencies and the API venv and creates the repo-root env file, where you add your B2 keys. Run `pnpm fixtures:fetch` after the keys are in: it seeds the pinned fixture clip into your bucket. `pnpm dev` serves the app at http://localhost:3000 (127.0.0.1 and the printed Network URL work too).
+
 ```bash
 git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
 cd cosmos-transfer-synthetic-robot-data
-pnpm run setup        # deps + API venv; creates the repo-root env file: add your B2 keys
-pnpm fixtures:fetch   # after the keys are in: seeds the pinned fixture clip into your bucket
-pnpm dev              # http://localhost:3000 (127.0.0.1 and the printed Network URL work too)
+pnpm run setup
+pnpm fixtures:fetch
+pnpm dev
 ```
 
 Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip (the prompt and seed come pre-filled), and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a 4 s 640x480 clip takes about 10 minutes on an A100 (see [Limits](#limits)).
