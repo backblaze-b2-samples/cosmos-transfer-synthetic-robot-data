@@ -16,7 +16,7 @@ pypdf>=6.0.0
 # The Cosmos runtime (torch, flash-attn) is NOT here: it lives in its own
 # Python 3.10 venv on the GPU host, created by infra/gpu-vm/setup_cosmos.sh.
 opencv-python-headless>=4.10.0,<5
-imageio-ffmpeg>=0.5.1
+imageio-ffmpeg>=0.8.2
 numpy>=2.0.0
 
 # Dev / quality
