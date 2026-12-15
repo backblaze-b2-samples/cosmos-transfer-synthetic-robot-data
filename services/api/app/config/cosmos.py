@@ -128,6 +128,10 @@ STUB_REVISION = "stub-v1"
 STUB_CODE_REPO = "https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data"
 STUB_LICENSE = "not applicable (no model)"
 
+# The NVIDIA Open Model License asks for this notice on anything built on Cosmos
+# models; Cosmos-generated releases carry it in `_SUCCESS.json`.
+COSMOS_ATTRIBUTION = "Built on NVIDIA Cosmos"
+
 
 @dataclass(frozen=True)
 class FixtureFile:

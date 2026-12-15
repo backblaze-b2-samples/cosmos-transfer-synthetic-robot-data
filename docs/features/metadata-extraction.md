@@ -44,7 +44,7 @@ Extract rich metadata (checksums, image/PDF fields) from stored objects, on dema
 
 ## Edge Cases
 - Corrupt image → image fields stay null and `metadata_warning` says the image couldn't be decoded (the warning is also logged)
-- Image above Pillow's `MAX_IMAGE_PIXELS` ceiling → `DecompressionBombError`; image fields stay null and `metadata_warning` names the decode limit. The upload itself still succeeds with 200: that is intended, but it must not look like the file simply has no dimensions
+- Image above Pillow's `MAX_IMAGE_PIXELS` ceiling → `DecompressionBombError`; image fields stay null and `metadata_warning` names the decode limit. The image must not look like it simply has no dimensions
 - Corrupt PDF → PDF fields stay null and `metadata_warning` says the document couldn't be parsed
 - Unknown content type → only common fields populated (hashes, size, extension)
 - EXIF contains binary data → decoded as UTF-8 with replace, converted to string

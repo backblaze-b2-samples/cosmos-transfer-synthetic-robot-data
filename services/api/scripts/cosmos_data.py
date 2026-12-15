@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -34,6 +35,7 @@ load_dotenv(API_ROOT.parents[1] / ".env")
 
 from pydantic import BaseModel  # noqa: E402
 
+from app.repo.cosmos_preflight import check_smoke_unset  # noqa: E402
 from app.service import captures, jobs, releases, runs  # noqa: E402
 from app.service.errors import ServiceError  # noqa: E402
 from app.types import CreateRunRequest, PublishReleaseRequest, Variation  # noqa: E402
@@ -150,6 +152,11 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    # Same refusal as the API: COSMOS_SMOKE turns the upstream guardrails off.
+    smoke = check_smoke_unset(dict(os.environ))
+    if smoke:
+        sys.stderr.write(f"error: {smoke[0]}\n")
+        return 1
     jobs.set_inline(True)  # the CLI waits for each run instead of queueing it
     try:
         result = args.fn(args)

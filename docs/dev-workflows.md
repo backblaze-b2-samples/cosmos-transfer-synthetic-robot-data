@@ -49,23 +49,44 @@ Before the first E2E run, install Chromium with
 What each gate checks, its prerequisites, and how to recover when one fails:
 [verification.md](verification.md).
 
-## Adapt the kit
+## Extend the sample
 
-Choose **Use this template** on GitHub to create a project with its own history.
-Clone the new repository and follow the [quick start](../README.md#quick-start).
+Two extensions fit the existing seams. Each one keeps the sample rules in
+[AGENTS.md](../AGENTS.md#2-shared-scaffolding-contract): guardrails stay on,
+every pin lives in `services/api/app/config/cosmos.py`, and lineage is complete
+or the run fails.
 
-Follow the [shared scaffolding contract](../AGENTS.md#2-shared-scaffolding-contract)
-when adapting the dashboard. To rebrand, set `APP_NAME` and `APP_DESCRIPTION`
-in [`app-config.ts`](../apps/web/src/lib/app-config.ts). The page title, sidebar,
-and breadcrumb read the app name from there. Update the name, slug, and repo in
-[`sample.json`](exec-plans/sample.json) to match, then run `pnpm contract:export`,
-`pnpm gen:api`, and `pnpm gen:docs`. Edit that manifest when you change features,
-screenshots, or deployment targets.
+**A new control type** (depth or segmentation next to edge):
 
-The generated README sections carry the identity, screenshots, core feature
-list, and Vercel deploy button. Keep the **What it looks like** and **Core
-Features** headings for tools that read the README. Put app-specific guidance
-outside the generated regions.
+1. Pin its upstream checkpoint, revision and license in
+   `services/api/app/config/cosmos.py`, and add its preset to
+   `GENERATION_PRESET` next to `edge`.
+2. Add the extractor as a `repo/` adapter beside `repo/edge_control.py`.
+3. Widen the control `type` literal in `services/api/app/types/runs.py`, emit the
+   new block in `build_spec` (`services/api/app/repo/generators.py`), and store
+   it in `_controls` (`services/api/app/service/pipeline.py`) under the run's
+   `controls/` prefix with its SHA-256.
+4. Extend `missing_lineage` in `services/api/app/service/manifest.py` if the new
+   control adds required fields, then run `pnpm contract:export && pnpm gen:api`.
+
+**A new generator** behind the `Generator` protocol in
+`services/api/app/repo/generators.py`:
+
+1. Implement `kind`, `model`, `model_revision`, `code_repo`, `code_commit`,
+   `model_license`, `preflight()` and `generate()`. `generate()` returns a
+   `GenerationOutcome` with one output path per clip id and the full log text.
+2. Add its passing guardrail status to `GuardrailStatus` and to
+   `PASSING_GUARDRAIL` in `services/api/app/service/releases.py`, and teach
+   `services/api/app/service/guardrail.py` to read its log. A generator with no
+   guardrail evidence cannot publish.
+3. Select it in `select_generator()`, and add its license attribution to
+   `ATTRIBUTION` in `services/api/app/service/releases.py` if its license asks
+   for one.
+4. Add a test that drives `runs.create_run` with it, as
+   `tests/test_pipeline_releases.py` does with its Cosmos-like fake.
+
+After either change, update the matching doc under [features/](features/) and
+run `pnpm verify`.
 
 ## Work with a coding agent
 
@@ -75,7 +96,7 @@ feature behavior and conventions in their canonical docs so the agent can find
 them from the checkout. See the [architecture](../ARCHITECTURE.md) for the stack,
 structured logging, metrics, and the API contract.
 
-If you contribute to the kit, start with the
+Before you commit, follow the
 [pre-commit workflow](verification.md#pre-commit).
 
 ## New Feature

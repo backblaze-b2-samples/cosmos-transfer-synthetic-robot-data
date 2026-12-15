@@ -1025,6 +1025,18 @@
       "ReleaseSuccess": {
         "description": "Content of `_SUCCESS.json`, written last; covers every other object.",
         "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "License attribution the released data carries: \"Built on NVIDIA Cosmos\" for Cosmos-generated releases, absent for stub releases.",
+            "title": "Attribution"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",

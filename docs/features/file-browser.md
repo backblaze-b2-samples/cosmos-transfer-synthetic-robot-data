@@ -76,7 +76,7 @@ List, preview, download, and delete any object in the Backblaze B2 bucket, while
 - Cold bucket listing (nothing cached) → the one request that pays for the scan blocks; every later one is served from cache, including a stale snapshot while it refreshes in the background
 
 ## UX States
-- Empty: centered message
+- Empty: centered message naming `pnpm fixtures:fetch` / `pnpm data seed-capture`, with a link to the Dataset library (`/`); `apps/web/src/lib/internal-links.test.ts` fails if any internal link points at a missing route
 - Loading: an on-screen "Loading files…" notice above the skeleton rows, escalating to "Still loading files…" plus an explanation at 4s and a "can take 20 seconds or more the first time, then it's cached" note at 12s. The words must never be `sr-only`: measured cold loads ran 2.8s-21s, and pulsing bars alone gave a sighted user no way to tell a slow listing from a hung one
 - Error: inline error state with Retry
 - Loaded: tree view with expand/collapse folders and focus/hover action menus

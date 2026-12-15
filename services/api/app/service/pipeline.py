@@ -84,9 +84,10 @@ def _jobs(record: RunRecord, staged: list[StagedClip],
     return jobs
 
 
-def _label_and_store(store: ObjectStore, gen: Generator, record: RunRecord, job: GenJob,
-                     clip: StagedClip, control: ControlRef, outcome: GenerationOutcome,
-                     guard: str, work: Path) -> ManifestEntry:
+def _label(gen: Generator, record: RunRecord, job: GenJob, clip: StagedClip,
+           control: ControlRef, outcome: GenerationOutcome, guard: str,
+           work: Path) -> tuple[ManifestEntry, Path]:
+    """Label one clip locally and build its entry; nothing is uploaded here."""
     labeled = work / "labeled" / f"{job.clip_id}.mp4"
     wanted = label_tags(gen, seed=job.seed, run_id=record.run_id, clip_id=job.clip_id,
                         source_key=clip.key)
@@ -95,9 +96,8 @@ def _label_and_store(store: ObjectStore, gen: Generator, record: RunRecord, job:
     info = probe(labeled)
     sha = file_sha256(labeled)
     key = keys.run_clip_key(record.run_id, job.clip_id)
-    store.put_file(key, labeled, "video/mp4", {"sha256": sha, "synthetic": "true"})
     p = GENERATION_PRESET
-    return ManifestEntry(
+    entry = ManifestEntry(
         clip_id=job.clip_id, run_id=record.run_id, source_key=clip.key,
         source_sha256=clip.sha256, source_license=clip.license, prompt=job.prompt,
         negative_prompt=job.negative_prompt, seed=job.seed, controls=[control],
@@ -110,6 +110,7 @@ def _label_and_store(store: ObjectStore, gen: Generator, record: RunRecord, job:
         generation_seconds=outcome.seconds.get(job.clip_id, 0.0),
         container_tags=tags,
         replay_of=record.replay_of, created_at=_now())
+    return entry, labeled
 
 
 def execute(store: ObjectStore, gen: Generator, run_id: str) -> RunRecord:
@@ -135,11 +136,16 @@ def execute(store: ObjectStore, gen: Generator, run_id: str) -> RunRecord:
         guard = guardrail.evaluate(gen.kind, outcome, [j.clip_id for j, _ in jobs])
 
         record = _save(store, record, status="labeling")
-        entries = [_label_and_store(store, gen, record, job, clip, controls[clip.key],
-                                    outcome, guard, work) for job, clip in jobs]
+        labeled = [_label(gen, record, job, clip, controls[clip.key], outcome, guard, work)
+                   for job, clip in jobs]
+        entries = [entry for entry, _ in labeled]
+        # Gate before upload: a run that fails it leaves nothing under clips/.
         problems = assert_complete(entries)
         if problems:
             raise ServiceError("incomplete lineage: " + "; ".join(problems))
+        for entry, path in labeled:
+            store.put_file(entry.output_key, path, "video/mp4",
+                           {"sha256": entry.output_sha256, "synthetic": "true"})
         with WRITE_LOCK:
             run_store.save_manifest(store, run_id, entries)
         comparison = compare_with_original(store, record, entries[0], work) if record.replay_of else None

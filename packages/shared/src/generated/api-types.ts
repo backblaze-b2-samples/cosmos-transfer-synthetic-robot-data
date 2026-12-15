@@ -258,6 +258,11 @@ export interface ReleaseRecord {
 
 /** Content of `_SUCCESS.json`, written last; covers every other object. */
 export interface ReleaseSuccess {
+  /**
+   * License attribution the released data carries: "Built on NVIDIA
+   * Cosmos" for Cosmos-generated releases, absent for stub releases.
+   */
+  attribution?: string | null;
   created_at: string;
   dataset: string;
   generator: string;

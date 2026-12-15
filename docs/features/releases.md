@@ -21,7 +21,7 @@ Turn a complete run into a versioned dataset that cannot change after a team tra
 
 ## Outputs
 - `robot-data/releases/<dataset>/v<N>/clips/`, `controls/`, `manifest.jsonl`, `_SUCCESS.json`
-- `_SUCCESS.json`: `{dataset, version, run_id, created_at, generator, model, model_revision, object_count, objects: [{key, sha256, size_bytes}]}` covering every object in the release except itself
+- `_SUCCESS.json`: `{dataset, version, run_id, created_at, generator, model, model_revision, attribution, object_count, objects: [{key, sha256, size_bytes}]}` covering every object in the release except itself. `attribution` is `"Built on NVIDIA Cosmos"` for Cosmos-generated releases (the NVIDIA Open Model License notice that anyone training on the data inherits) and absent for stub releases
 - The run record gains `released_as: "<dataset>/v<N>"`
 
 ## Flow
@@ -47,7 +47,7 @@ Turn a complete run into a versioned dataset that cannot change after a team tra
 
 ## Verification
 - Test files: `services/api/tests/test_pipeline_releases.py`, `test_pipeline_api.py`, `live_tests/test_pipeline_stub_e2e.py` (steps 4 and 5)
-- Required cases: v1 then v2, `_SUCCESS.json` written last and covering every object, existing prefix refused, tampered object and extra object reported, incomplete release listed as such, failed run refused
+- Required cases: v1 then v2, `_SUCCESS.json` written last and covering every object, Cosmos releases carrying the attribution and stub releases without it, existing prefix refused, tampered object and extra object reported, incomplete release listed as such, failed run refused
 - Focused verify command: `cd services/api && .venv/bin/python -m pytest tests/test_pipeline_releases.py`
 - Default pre-PR verify command: `pnpm verify`
 - Full local verify command: `pnpm test:live`

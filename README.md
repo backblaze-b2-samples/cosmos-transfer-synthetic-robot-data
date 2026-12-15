@@ -90,8 +90,6 @@ Use it when a small set of real robot captures has to become a larger training s
 
 **What does it need to run?** The stub path needs only a laptop and a B2 bucket. Real generation needs one NVIDIA GPU with driver 570.124.06 or newer and a Hugging Face token from an account that accepted the gated NVIDIA model terms.
 
-**Does it run without a GPU?** Yes, with the stub generator; Cosmos-Transfer2.5 itself is CUDA-only upstream, so there is no CPU or Apple Silicon model path.
-
 **What does it store in B2, and how do I delete it?** Captures, runs and releases under `DATA_PREFIX` (default `robot-data/`). Runs delete from their page; releases are immutable in the app, so use the prefix-scoped cleanup command under [Quick start](#quick-start).
 
 **Why did my run fail at "generating"?** Usually preflight: `COSMOS_SMOKE` is set, `COSMOS_TRANSFER_DIR` is not at the pinned commit, or a pinned snapshot is missing. The run page lists every reason; rerun `pnpm gpu:setup`.
@@ -121,7 +119,7 @@ Full documentation: [docs/index.md](docs/index.md). Related samples: [wan-video-
 
 ## License
 
-Code: [MIT](LICENSE). The repository license does not cover the model weights; the NVIDIA Open Model License applies and requires the guardrails to stay enabled. Every release manifest records `model_license` per clip.
+Code: [MIT](LICENSE). The repository license does not cover the model weights; the NVIDIA Open Model License applies and requires the guardrails to stay enabled. Every release manifest records `model_license` per clip. Anyone training on a Cosmos-generated release inherits the NVIDIA Open Model License terms, including the "Built on NVIDIA Cosmos" attribution its `_SUCCESS.json` records.
 
 | Component | Revision | License |
 |---|---|---|

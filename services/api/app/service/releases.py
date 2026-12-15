@@ -9,6 +9,7 @@ listed as published. Nothing here edits or deletes a release.
 import hashlib
 from datetime import UTC, datetime
 
+from app.config.cosmos import COSMOS_ATTRIBUTION
 from app.repo import keys, release_store, run_store
 from app.repo.object_store import ObjectStore, get_object_store
 from app.service.errors import WRITE_LOCK, ConflictError, NotFoundError
@@ -26,6 +27,7 @@ from app.types import (
 )
 
 PASSING_GUARDRAIL = {"cosmos": "passed", "stub": "not-applicable-stub"}
+ATTRIBUTION = {"cosmos": COSMOS_ATTRIBUTION}
 
 
 def _store(store: ObjectStore | None) -> ObjectStore:
@@ -86,7 +88,8 @@ def publish(req: PublishReleaseRequest, *, store: ObjectStore | None = None) -> 
         success = ReleaseSuccess(
             dataset=req.dataset, version=version, run_id=record.run_id,
             created_at=datetime.now(UTC), generator=record.generator, model=first.model,
-            model_revision=first.model_revision, object_count=len(objects),
+            model_revision=first.model_revision,
+            attribution=ATTRIBUTION.get(record.generator), object_count=len(objects),
             objects=sorted(objects.values(), key=lambda o: o.key))
         release_store.write_success(s, success)  # last: marks the release complete
         run_store.save_record(s, record.model_copy(

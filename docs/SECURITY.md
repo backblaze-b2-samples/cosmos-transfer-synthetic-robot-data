@@ -15,7 +15,7 @@ Security principles and implementation for cosmos-transfer-synthetic-robot-data.
 The NVIDIA Open Model License that covers the Cosmos weights terminates the user's rights if its safety guardrails are bypassed or disabled. The sample enforces that in code, not by convention:
 
 - No setting, endpoint, form field or CLI flag turns guardrails off.
-- `COSMOS_SMOKE` disables guardrails upstream (`cosmos_transfer2/config.py`: `disable_guardrails = True if SMOKE`). Preflight refuses any run while it is set in the API environment, and the child process never receives it. The API never unsets it silently: the operator must remove it and restart.
+- `COSMOS_SMOKE` disables guardrails upstream (`cosmos_transfer2/config.py`: `disable_guardrails = True if SMOKE`). Preflight refuses any run while it is set in the API environment, and the child process never receives it. The API refuses to start while it is set, and so does the `pnpm data` CLI (`services/api/scripts/cosmos_data.py`). Neither unsets it silently: the operator must remove it and restart.
 - Every generation passes `--no-keep-going`, so a guardrail block raises and the CLI exits non-zero instead of skipping the clip.
 - The guardrail gate (`app/service/guardrail.py`) fails the run when the exit code is non-zero, the log contains "Guardrail blocked" or "Guardrail checks on ... are disabled", or any clip lacks both "Passed guardrail on prompt" and "Passed guardrail on generated video". A failed gate writes nothing under `clips/` and nothing to the manifest; the run cannot be published.
 - `GET /model` always reports `guardrails_enabled: true`.

@@ -29,6 +29,11 @@ class ReleaseSuccess(BaseModel):
     generator: str
     model: str
     model_revision: str
+    attribution: str | None = Field(
+        default=None,
+        description='License attribution the released data carries: "Built on NVIDIA Cosmos" '
+        "for Cosmos-generated releases, absent for stub releases.",
+    )
     object_count: int
     objects: list[ReleaseObject]
 

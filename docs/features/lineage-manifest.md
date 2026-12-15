@@ -28,7 +28,7 @@ Record, for every generated clip, everything needed to trace it back to its real
 - Remux the generated file with `ffmpeg -c copy -movflags +faststart+use_metadata_tags -metadata k=v ...` (no re-encode; `use_metadata_tags` keeps custom keys in MP4).
 - Read the tags back with `ffmpeg -f ffmetadata` and store what was read as `container_tags`.
 - Hash the labeled file, upload it with `sha256` metadata, and build the entry.
-- `assert_complete` rejects the run when any required field is empty, the synthetic label is missing, or the container tags lack `synthetic`, `ai_generated` and `synthetic_label`. A run with an incomplete entry never reaches `complete`.
+- `assert_complete` rejects the run when any required field is empty, the synthetic label is missing, or the container tags lack `synthetic`, `ai_generated` and `synthetic_label`. A run with an incomplete entry never reaches `complete`. The check runs on the locally labeled clips before any of them is uploaded, so a failed run leaves nothing under its `clips/` prefix (`tests/test_pipeline_gates.py::test_incomplete_entry_uploads_no_clip`).
 
 ## Edge Cases
 - Tag write or read-back fails -> run fails at `labeling`

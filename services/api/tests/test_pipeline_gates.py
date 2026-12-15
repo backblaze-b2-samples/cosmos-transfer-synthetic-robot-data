@@ -86,6 +86,15 @@ def test_failed_preflight_stops_the_run_before_generation(
     assert keys.run_manifest_key(record.run_id) not in memstore.objects
 
 
+def test_incomplete_entry_uploads_no_clip(seeded, memstore, monkeypatch):
+    # The completeness gate runs before any labeled clip reaches B2, so a run
+    # that fails it leaves nothing under its clips/ prefix.
+    monkeypatch.setattr(pipeline, "read_labels", lambda path: {})
+    record = runs.create_run(make_request(seeded))
+    assert record.status == "failed"
+    assert memstore.list_objects(keys.run_prefix(record.run_id) + "clips/") == []
+
+
 def test_passing_preflight_lets_the_run_complete(seeded, memstore, monkeypatch):
     """Control for the test above: the same generator completes when every check passes."""
     _all_checks_pass(monkeypatch)
