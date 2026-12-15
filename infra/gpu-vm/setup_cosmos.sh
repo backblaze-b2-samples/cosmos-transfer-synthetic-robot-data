@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Prepare a CUDA host to run Cosmos-Transfer2.5 for this sample.
 #
-#   HF_TOKEN=... pnpm gpu:setup     # usual entry point: runs this script too
-#   HF_TOKEN=... pnpm setup:cosmos  # this script alone (after pnpm run setup)
+#   HF_TOKEN=... pnpm gpu:setup        # usual entry point: runs this script too
+#   HF_TOKEN=... pnpm gpu:cosmos-setup # this script alone (after pnpm run setup)
 #
 # 1. Checks the NVIDIA driver (upstream requires >= 570.124.06).
 # 2. Clones nvidia-cosmos/cosmos-transfer2.5 at tag v1.5.4 into

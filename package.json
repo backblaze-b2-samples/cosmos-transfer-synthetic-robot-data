@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "setup:cosmos": "bash infra/gpu-vm/setup_cosmos.sh",
+    "gpu:cosmos-setup": "bash infra/gpu-vm/setup_cosmos.sh",
     "gpu:setup": "node scripts/gpu-setup.mjs",
     "doctor": "node scripts/doctor.mjs",
     "predev": "node scripts/doctor.mjs",

@@ -12,8 +12,8 @@ import {
 
 const RUNTIME = {
   GENERATOR: "cosmos",
-  COSMOS_TRANSFER_DIR: "/home/u/cosmos-transfer2.5",
-  HF_HOME: "/home/u/.cache/huggingface",
+  COSMOS_TRANSFER_DIR: "/home/ubuntu/cosmos-transfer2.5",
+  HF_HOME: "/home/ubuntu/.cache/huggingface",
 };
 
 const ENV_TEXT = [
