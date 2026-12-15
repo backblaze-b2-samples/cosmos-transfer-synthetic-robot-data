@@ -17,7 +17,7 @@ from app.repo import keys, run_store
 from app.repo.edge_control import extract_edge_control
 from app.repo.generators import GenerationOutcome, Generator, GenJob
 from app.repo.mp4_labels import read_labels, write_labels
-from app.repo.object_store import ObjectStore
+from app.repo.object_store import ObjectStore, StoreAccessDenied
 from app.repo.staging import StagedClip, file_sha256, stage_clip, verify_local
 from app.repo.video import probe
 from app.service import guardrail
@@ -149,7 +149,12 @@ def execute(store: ObjectStore, gen: Generator, run_id: str) -> RunRecord:
         logger.warning("run %s failed: %s", run_id, e)
         if outcome is None:
             run_store.save_log(store, run_id, f"run failed before generation: {e}\n")
-        detail = e.detail if isinstance(e, ServiceError) else f"{type(e).__name__}: {e}"
+        if isinstance(e, ServiceError):
+            detail = e.detail
+        elif isinstance(e, StoreAccessDenied):
+            detail = str(e)  # names the operation, prefix and docs/setup-b2.md
+        else:
+            detail = f"{type(e).__name__}: {e}"
         record = _save(store, record, status="failed", error=detail, finished_at=_now())
     finally:
         shutil.rmtree(work, ignore_errors=True)

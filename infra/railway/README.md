@@ -1,6 +1,8 @@
 <!-- last_verified: 2026-08-13 -->
 # Railway Delivery Contract
 
+> Not applicable to this sample: real generation needs a CUDA host; see [infra/gpu-vm/README.md](../gpu-vm/README.md). This runbook is kept from the starter kit for reference only.
+
 This is the canonical runbook for Railway. It records the intended deployment
 topology without creating a Railway project, deploying code, or storing
 environment values in the repository. An authorized human performs every

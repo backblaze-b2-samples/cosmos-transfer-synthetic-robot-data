@@ -1,6 +1,8 @@
 <!-- last_verified: 2026-08-12 -->
 # Vercel Delivery Contract
 
+> Not applicable to this sample: real generation needs a CUDA host; see [infra/gpu-vm/README.md](../gpu-vm/README.md). This runbook is kept from the starter kit for reference only.
+
 This is the canonical runbook for deploying this repository to Vercel. It
 records the supported topology without linking a local directory, creating a
 Vercel project, deploying code, or storing environment values in the

@@ -23,6 +23,9 @@ app's own features instead of rebuilding the same shell. Storage is
 - Backend with a strict layered architecture and structural tests (FastAPI, Python 3.12+, boto3, Pydantic v2, OpenCV, imageio-ffmpeg; NVIDIA Cosmos-Transfer2.5 and PyTorch in a pinned Python 3.10 venv on the GPU host)
 - Agent-optimized docs: your AI coding agent can read the repo and start contributing immediately
 <!-- gen:end readme-header -->
+
+**Built on NVIDIA Cosmos.** Generation uses [NVIDIA Cosmos-Transfer2.5](https://github.com/nvidia-cosmos/cosmos-transfer2.5) models under the [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/).
+
 <!-- gen:begin readme-screenshots -->
 
 <!-- gen:end readme-screenshots -->
@@ -44,7 +47,7 @@ Each MP4 also carries `synthetic=true`, `ai_generated=true` and its `run_id`, `c
 
 | Item | Result |
 |---|---|
-| Hardware | 1x NVIDIA A100 80 GB PCIe (`vcg-a100-12c-120g-80vram`), Ubuntu 22.04, driver 580.95.05 |
+| Hardware | NVIDIA A100 80 GB PCIe, 12 vCPU, 120 GB RAM (Vultr `vcg-a100-12c-120g-80vram`), Ubuntu 22.04, driver 580.95.05 |
 | Code / model | cosmos-transfer2.5 `45c6f0f` (v1.5.4), Cosmos-Transfer2.5-2B `b67b64a` |
 | Input / output | 640x480, 30 fps, 121 frames, 4.03 s (input resolution kept) |
 | Peak GPU memory | 59,969 MiB of 81,920 MiB (`nvidia-smi`, 500 ms sampling) |
@@ -68,13 +71,20 @@ pnpm fixtures:fetch   # seeds the pinned fixture clip with its SHA-256
 pnpm dev              # http://localhost:3000
 ```
 
-Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01`, add a prompt and seed, and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm setup:cosmos`, about 10 minutes per clip on an A100).
+Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01`, add a prompt and seed, and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a 4 s 640x480 clip takes about 10 minutes on an A100 (see [Limits](#limits)).
 
-Expected output: a run under `robot-data/synthetic/<run>/` with `controls/`, `clips/`, `manifest.jsonl` and `logs/`; after **Publish release**, `robot-data/releases/<dataset>/v1/` with `_SUCCESS.json`. To clean up, delete unpublished runs from their run page and remove the `robot-data/` prefix from the bucket.
+Expected output: a run under `robot-data/synthetic/<run>/` with `controls/`, `clips/`, `manifest.jsonl` and `logs/`; after **Publish release**, `robot-data/releases/<dataset>/v1/` with `_SUCCESS.json`. To clean up, delete unpublished runs from their page. To remove everything (releases included), delete only the prefix, never the bucket: `b2 rm --recursive --versions b2://<bucket>/robot-data/` ([B2 CLI](https://www.backblaze.com/docs/cloud-storage-command-line-tools)), or the `robot-data/` folder in the B2 web console.
 
 ## When to use it
 
 Use it when a small set of real robot captures has to become a larger training set and every synthetic clip must stay auditable: which capture, which control, which prompt and seed, which exact model. It fits one GPU and one writer per bucket prefix. It does not train or fine-tune, schedule multi-GPU batches, use control types other than Canny edge, or run Isaac Sim; the guardrails cannot be disabled.
+
+## Limits
+
+- The generation preset is fixed: edge threshold `medium`, control weight 1.0, guidance 3, 35 steps, 93-frame chunks, input resolution kept. It was measured on one 4 s 640x480 fixture clip.
+- The "about 10 minutes per clip on an A100" figure holds for that clip size. Longer or larger clips take proportionally longer and need more GPU memory.
+- Generation is CUDA-only; other machines run the stub generator.
+- One GPU, one job at a time: runs queue in one in-process worker.
 
 ## FAQ
 
@@ -82,9 +92,9 @@ Use it when a small set of real robot captures has to become a larger training s
 
 **Does it run without a GPU?** Yes, with the stub generator; Cosmos-Transfer2.5 itself is CUDA-only upstream, so there is no CPU or Apple Silicon model path.
 
-**What does it store in B2, and how do I delete it?** Captures, runs and releases under `DATA_PREFIX` (default `robot-data/`). Runs delete from their page; releases are immutable by design, so remove a release prefix directly in the bucket if you must.
+**What does it store in B2, and how do I delete it?** Captures, runs and releases under `DATA_PREFIX` (default `robot-data/`). Runs delete from their page; releases are immutable in the app, so use the prefix-scoped cleanup command under [Quick start](#quick-start).
 
-**Why did my run fail at "generating"?** Usually preflight: `COSMOS_SMOKE` is set, `COSMOS_TRANSFER_DIR` is not at the pinned commit, or a pinned snapshot is missing. The run page lists every reason; rerun `pnpm setup:cosmos`.
+**Why did my run fail at "generating"?** Usually preflight: `COSMOS_SMOKE` is set, `COSMOS_TRANSFER_DIR` is not at the pinned commit, or a pinned snapshot is missing. The run page lists every reason; rerun `pnpm gpu:setup`.
 
 **How do I use my own captures?** `pnpm data seed-capture --robot <robot> --session <session> --file clip.mp4 --source "<origin>" --license <license>`, then start a run from the UI.
 

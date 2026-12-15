@@ -1,5 +1,7 @@
 # Third-party notices
 
+Built on NVIDIA Cosmos. Generation uses NVIDIA Cosmos-Transfer2.5 models, licensed under the NVIDIA Open Model License (rows below).
+
 This repository's own code is MIT-licensed ([LICENSE](LICENSE)). The components
 below are not part of that license. Model weights are downloaded from
 `huggingface.co` at their pinned revisions on the GPU host; nothing from the

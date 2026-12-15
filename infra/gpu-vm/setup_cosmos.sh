@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Prepare a CUDA host to run Cosmos-Transfer2.5 for this sample.
 #
-#   pnpm run setup          # API venv first: the pins are read from it
-#   HF_TOKEN=... pnpm setup:cosmos
+#   HF_TOKEN=... pnpm gpu:setup     # usual entry point: runs this script too
+#   HF_TOKEN=... pnpm setup:cosmos  # this script alone (after pnpm run setup)
 #
 # 1. Checks the NVIDIA driver (upstream requires >= 570.124.06).
 # 2. Clones nvidia-cosmos/cosmos-transfer2.5 at tag v1.5.4 into
@@ -75,7 +75,8 @@ for p in HF_PINS:
 
 cat <<EOF
 
-Cosmos-Transfer2.5 is ready. Add these to the repo-root .env, then start the API:
+Cosmos-Transfer2.5 is ready. These lines select it (pnpm gpu:setup writes them
+to the repo-root env file for you; when running this script alone, add them):
 
   GENERATOR=cosmos
   COSMOS_TRANSFER_DIR=$TARGET

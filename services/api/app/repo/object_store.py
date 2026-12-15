@@ -25,6 +25,50 @@ class StoreError(RuntimeError):
     """Any storage failure, with the key it concerned."""
 
 
+class StoreAccessDenied(StoreError):
+    """B2 refused the call: the application key lacks the capability or key prefix.
+
+    Its message is safe to show as is (no credentials, no raw boto text) and
+    names the operation, the refused key prefix and the setup guide, so a
+    wrongly scoped key is diagnosable from the UI or a failed run's `error`.
+    """
+
+
+SCOPED_KEY_DOC = "docs/setup-b2.md"
+_ACCESS_DENIED_CODES = frozenset({"AccessDenied", "403", "Forbidden", "AllAccessDisabled"})
+
+
+def key_prefix(key: str, *, is_prefix: bool = False) -> str:
+    """The prefix a key lives under ("a/b/c.mp4" -> "a/b/"), as a scoped key sees it."""
+    if is_prefix:
+        return key or "(bucket root)"
+    return key.rsplit("/", 1)[0] + "/" if "/" in key else "(bucket root)"
+
+
+def access_denied_message(operation: str, prefix: str) -> str:
+    return (f"B2 refused {operation} under '{prefix}': the application key is not allowed "
+            f"this operation on that prefix. Use a Read and Write key for this bucket whose "
+            f"file name prefix is empty or covers '{prefix}'; see {SCOPED_KEY_DOC} "
+            f"(Scope the key).")
+
+
+def _code(e: ClientError) -> str:
+    return e.response.get("Error", {}).get("Code", "")
+
+
+def _is_access_denied(e: Exception) -> bool:
+    if not isinstance(e, ClientError):
+        return False
+    status = e.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    return _code(e) in _ACCESS_DENIED_CODES or status == 403
+
+
+def _store_error(operation: str, key: str, e: Exception, *, is_prefix: bool = False) -> StoreError:
+    if _is_access_denied(e):
+        return StoreAccessDenied(access_denied_message(operation, key_prefix(key, is_prefix=is_prefix)))
+    return StoreError(f"B2 {operation} failed for '{key}': {e}")
+
+
 @dataclass(frozen=True)
 class ObjectHead:
     key: str
@@ -56,10 +100,6 @@ class ObjectStore(Protocol):
     def presign_get(self, key: str) -> str: ...
 
 
-def _code(e: ClientError) -> str:
-    return e.response.get("Error", {}).get("Code", "")
-
-
 class B2ObjectStore:
     """ObjectStore over Backblaze B2's S3-compatible API."""
 
@@ -72,7 +112,7 @@ class B2ObjectStore:
             get_s3_client().put_object(Bucket=self._bucket, Key=key, Body=data,
                                        ContentType=content_type, Metadata=metadata or {})
         except (ClientError, BotoCoreError) as e:
-            raise StoreError(f"B2 put failed for '{key}': {e}") from e
+            raise _store_error("put", key, e) from e
         invalidate_listing()
 
     def put_file(self, key, path, content_type, metadata=None):
@@ -81,7 +121,7 @@ class B2ObjectStore:
                 get_s3_client().put_object(Bucket=self._bucket, Key=key, Body=fh,
                                            ContentType=content_type, Metadata=metadata or {})
         except (ClientError, BotoCoreError) as e:
-            raise StoreError(f"B2 put failed for '{key}': {e}") from e
+            raise _store_error("put", key, e) from e
         invalidate_listing()
 
     def get_bytes(self, key):
@@ -89,7 +129,7 @@ class B2ObjectStore:
             resp = get_s3_client().get_object(Bucket=self._bucket, Key=key)
             return resp["Body"].read()
         except (ClientError, BotoCoreError) as e:
-            raise StoreError(f"B2 get failed for '{key}': {e}") from e
+            raise _store_error("get", key, e) from e
 
     def download(self, key, dest):
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -99,7 +139,7 @@ class B2ObjectStore:
                 for chunk in resp["Body"].iter_chunks(_CHUNK):
                     fh.write(chunk)
         except (ClientError, BotoCoreError) as e:
-            raise StoreError(f"B2 download failed for '{key}': {e}") from e
+            raise _store_error("download", key, e) from e
 
     def sha256_of(self, key):
         digest = hashlib.sha256()
@@ -108,7 +148,7 @@ class B2ObjectStore:
             for chunk in resp["Body"].iter_chunks(_CHUNK):
                 digest.update(chunk)
         except (ClientError, BotoCoreError) as e:
-            raise StoreError(f"B2 read failed for '{key}': {e}") from e
+            raise _store_error("read", key, e) from e
         return digest.hexdigest()
 
     def head(self, key):
@@ -117,9 +157,9 @@ class B2ObjectStore:
         except ClientError as e:
             if _code(e) in ("404", "NoSuchKey", "NotFound"):
                 return None
-            raise StoreError(f"B2 head failed for '{key}': {e}") from e
+            raise _store_error("head", key, e) from e
         except BotoCoreError as e:
-            raise StoreError(f"B2 head failed for '{key}': {e}") from e
+            raise _store_error("head", key, e) from e
         return ObjectHead(key=key, size_bytes=resp["ContentLength"],
                           metadata=dict(resp.get("Metadata") or {}),
                           content_type=resp.get("ContentType", "application/octet-stream"))
@@ -135,7 +175,7 @@ class B2ObjectStore:
                     return pages
                 kwargs["ContinuationToken"] = resp["NextContinuationToken"]
         except (ClientError, BotoCoreError) as e:
-            raise StoreError(f"B2 list failed for '{kwargs.get('Prefix')}': {e}") from e
+            raise _store_error("list", kwargs.get("Prefix") or "", e, is_prefix=True) from e
 
     def list_objects(self, prefix):
         return [ListedObject(key=o["Key"], size_bytes=o["Size"], last_modified=o["LastModified"])
@@ -151,6 +191,8 @@ class B2ObjectStore:
                                         CopySource={"Bucket": self._bucket, "Key": src},
                                         MetadataDirective="COPY")
         except (ClientError, BotoCoreError) as e:
+            if _is_access_denied(e):
+                raise StoreAccessDenied(access_denied_message("copy", key_prefix(dst))) from e
             raise StoreError(f"B2 copy failed '{src}' -> '{dst}': {e}") from e
         invalidate_listing()
 
@@ -158,7 +200,7 @@ class B2ObjectStore:
         try:
             get_s3_client().delete_object(Bucket=self._bucket, Key=key)
         except (ClientError, BotoCoreError) as e:
-            raise StoreError(f"B2 delete failed for '{key}': {e}") from e
+            raise _store_error("delete", key, e) from e
         invalidate_listing()
 
     def presign_get(self, key):

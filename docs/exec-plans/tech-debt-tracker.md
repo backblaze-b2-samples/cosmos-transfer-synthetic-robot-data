@@ -7,7 +7,7 @@ Known tech debt items. Agents update this when they discover or create tech debt
 
 | Description | Impact | Proposed Resolution | Priority |
 |---|---|---|---|
-| The Cosmos GPU path was not executed in this repository's build; the reference numbers in the README come from the pre-build trial of the same pinned code, model and preset | The subprocess contract, spec format, log markers and guardrail gate are unit-tested against a fake CLI that mimics the pinned v1.5.4 output, not against a real run | Run `pnpm setup:cosmos` and `pnpm test:live:gpu` on one A100 80 GB, then replace the README table with `.local/gpu-validation.json` | High |
+| The Cosmos GPU path was not executed in this repository's build; the reference numbers in the README come from the pre-build trial of the same pinned code, model and preset | The subprocess contract, spec format, log markers and guardrail gate are unit-tested against a fake CLI that mimics the pinned v1.5.4 output, not against a real run | Run `pnpm gpu:setup` and `pnpm test:live:gpu` on one A100 80 GB, then replace the README table with `.local/gpu-validation.json` | High |
 | The job queue and write lock are in-process | A restart drops queued runs (they are marked failed on next read); two API processes on one `DATA_PREFIX` can race | Persist the queue (or use a job runner) and take a B2-side lock object per prefix before scaling past one process | Medium |
 | `GET /runs` reads every `run.json` | Listing cost grows linearly with the number of runs | Keep a small run index object, or page the listing | Low |
 | Release immutability is application-level | A key with `deleteFiles` can still remove release objects outside the app | Document and optionally script Object Lock retention for `releases/` | Low |

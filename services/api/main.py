@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -27,6 +28,7 @@ from app.config import (  # noqa: E402
     REQUIRED_B2_SETTINGS,
     settings,
 )
+from app.repo.cosmos_preflight import check_smoke_unset  # noqa: E402
 from app.runtime import (  # noqa: E402
     captures,
     files,
@@ -54,6 +56,12 @@ from app.service.files import warm_listing_cache  # noqa: E402
 
 @asynccontextmanager
 async def lifespan(_app: "FastAPI"):
+    # COSMOS_SMOKE turns the upstream guardrails off. Refuse to start in any
+    # generator mode rather than unsetting it: someone asked for guardrails off.
+    smoke = check_smoke_unset(dict(os.environ))
+    if smoke:
+        raise RuntimeError(smoke[0])
+
     missing = [
         env_name
         for attr, env_name in REQUIRED_B2_SETTINGS

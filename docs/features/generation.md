@@ -55,7 +55,7 @@ Generate fixed-seed synthetic variations of real captures with NVIDIA Cosmos-Tra
 - Required cases: `--no-keep-going` and all specs in one call; `HF_HUB_OFFLINE=1` and no `COSMOS_SMOKE` in the child; commit mismatch; missing snapshot or drifted `refs/main`; each gate failure; a blocked run writes no clip and no manifest
 - Focused verify command: `cd services/api && .venv/bin/python -m pytest tests/test_cosmos_generator.py tests/test_manifest_and_gate.py`
 - Default pre-PR verify command: `pnpm verify`
-- Full local verify command: `pnpm test:live:gpu` on a CUDA host prepared with `pnpm setup:cosmos`
+- Full local verify command: `pnpm test:live:gpu` on a CUDA host prepared with `pnpm gpu:setup`
 - Pass criteria: on the GPU host the fixture run completes with `guardrail: passed` and a complete manifest entry
 
 ## Related Docs

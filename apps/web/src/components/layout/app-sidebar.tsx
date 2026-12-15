@@ -116,6 +116,15 @@ export function AppSidebar() {
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--brand-b2)]" />
           Built on Backblaze B2
         </a>
+        <a
+          href="https://github.com/nvidia-cosmos/cosmos-transfer2.5"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-muted-foreground" />
+          Built on NVIDIA Cosmos
+        </a>
       </SidebarFooter>
     </Sidebar>
   );

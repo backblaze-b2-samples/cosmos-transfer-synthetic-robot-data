@@ -22,6 +22,10 @@ def test_command_passes_all_specs_once_with_no_keep_going(tmp_path):
     assert cmd[:2] == ["/py", "examples/inference.py"]
     assert cmd.count("-i") == 1 and cmd[-1] == "--no-keep-going"
     assert str(tmp_path / "a.json") in cmd and str(tmp_path / "b.json") in cmd
+    # Upstream exposes `disable_guardrails` (cosmos_transfer2/config.py) as a CLI
+    # switch; the sample must never pass it, in any spelling.
+    assert "--disable-guardrails" not in cmd
+    assert not [arg for arg in cmd if "disable" in arg.replace("_", "-").lower()]
 
 
 def test_spec_carries_preset_and_stored_control(tmp_path):

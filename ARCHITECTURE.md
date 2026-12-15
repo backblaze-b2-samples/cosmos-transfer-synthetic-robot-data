@@ -103,7 +103,7 @@ robot-data/releases/<dataset>/v<N>/{clips/,controls/,manifest.jsonl,_SUCCESS.jso
 ## Deployment
 
 - **Local dev**: `pnpm dev` runs both services via `concurrently` (web `localhost:3000`, API `localhost:8000`). Without a CUDA GPU the API uses the stub generator, so the whole flow (stage, controls, label, manifest, publish, verify, replay) runs on any laptop.
-- **GPU host**: real generation needs one NVIDIA GPU with driver >= 570.124.06 (reference run: one A100 80 GB). [infra/gpu-vm/README.md](infra/gpu-vm/README.md) covers the setup (`pnpm setup:cosmos`), running the API with `GENERATOR=cosmos`, reaching the UI over an SSH tunnel, and destroying the host when done.
+- **GPU host**: real generation needs one NVIDIA GPU with driver >= 570.124.06 (reference run: one A100 80 GB). [infra/gpu-vm/README.md](infra/gpu-vm/README.md) covers the setup (`pnpm gpu:setup`), running the API with `GENERATOR=cosmos`, reaching the UI over an SSH tunnel, and destroying the host when done.
 - **No hosted deployment target**: the serverless targets the starter kit supports cannot host a CUDA generator, so this sample ships none (`deployment_targets` is empty). The `infra/vercel/` and `infra/railway/` runbooks are starter-kit scaffolding kept for the doc generator; this sample has no Vercel or Railway config.
 
 External provisioning and deployment remain explicit user-approved actions.

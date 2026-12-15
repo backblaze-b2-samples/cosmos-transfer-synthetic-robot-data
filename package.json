@@ -1,9 +1,10 @@
 {
-  "name": "cosmos-transfer-synthetic-robot-data",
+  "name": "cosmos-synthetic-data-releases",
   "private": true,
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "setup:cosmos": "bash infra/gpu-vm/setup_cosmos.sh",
+    "gpu:setup": "node scripts/gpu-setup.mjs",
     "doctor": "node scripts/doctor.mjs",
     "predev": "node scripts/doctor.mjs",
     "dev": "sh scripts/dev.sh",

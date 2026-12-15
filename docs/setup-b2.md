@@ -44,7 +44,10 @@ playback of a presigned GET is not a cross-origin fetch.
 ## Clean up a test bucket
 
 Deleting an unpublished run from its page removes its `synthetic/<run>/`
-objects. Releases are immutable in the app; remove `robot-data/releases/`
-directly in the B2 console when you no longer need them. Check the console for
+objects. Releases are immutable in the app; to remove everything the sample wrote,
+delete only its prefix (never the whole bucket): review with
+`b2 ls --recursive b2://<bucket>/robot-data/`, then run
+`b2 rm --recursive --versions b2://<bucket>/robot-data/`, or delete the
+`robot-data/` folder under **Buckets > Browse Files** in the B2 web console. Check the console for
 retained file versions, delete the bucket if it was created only for testing,
 and revoke its application key when you are finished.

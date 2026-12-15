@@ -390,7 +390,7 @@ or CI.
   run and dataset prefixes. Runs in about a minute on a laptop.
 - **`pnpm test:live:gpu`** (`services/api/live_tests/test_cosmos_gpu.py`,
   markers `live` and `gpu`): skips cleanly unless a CUDA GPU is visible and
-  `COSMOS_TRANSFER_DIR` is set. On a host prepared with `pnpm setup:cosmos`
+  `COSMOS_TRANSFER_DIR` is set. On a host prepared with `pnpm gpu:setup`
   ([infra/gpu-vm/README.md](../infra/gpu-vm/README.md)) it seeds the pinned
   fixture clip, generates one clip at the trial preset with every guardrail on,
   asserts the guardrail pass lines, labels, a complete manifest entry and a
