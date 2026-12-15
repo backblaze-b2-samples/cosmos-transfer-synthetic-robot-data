@@ -1,16 +1,14 @@
-<!-- last_verified: 2026-08-06 -->
+<!-- last_verified: 2026-12-15 -->
 # Feature: Metadata Extraction
 
 ## Purpose
-Extract rich metadata (checksums, image/PDF fields) from stored objects, on demand. Since uploads go directly to B2, this no longer runs at upload: it is computed only when the Files browser asks for it.
+Extract rich metadata (checksums, image/PDF fields) from stored objects, on demand: it is computed only when the bucket explorer asks for it. (Pipeline objects carry their own SHA-256 in object metadata and in the lineage manifest; this feature is the explorer's generic view of any object.)
 
 ## Used By
-- API: `POST /upload/verify`: the direct-to-B2 upload no longer streams bytes through the API, so extraction no longer runs at upload and the verify response returns `metadata: null`
 - API: `GET /files-by-key/detail?key=…`: the **only** path that returns a full `FileMetadataDetail`; recomputes it on demand for an already-stored object
 - UI: the Files browser preview dialog renders it via `FileMetadataPanel`, behind a "Detailed metadata" disclosure that fetches lazily on expand (`apps/web/src/components/files/file-preview.tsx`)
-- UI: the Upload page's completed rows no longer show inline extraction: the direct-to-B2 upload never streams bytes through the API, so the verify response carries `metadata: null` and `upload-progress.tsx` only offers "View in Files"
 
-> Note: extraction is **not** persisted, and (since uploads go directly to B2) it no longer runs at upload at all: the verify response returns `metadata: null`. It is computed only on demand: the `/files-by-key/detail` endpoint re-downloads the object and re-runs extraction, so the checksums/EXIF/PDF fields cost a full object download and are size-guarded (objects above `max_file_size` are refused with 413). The cheap `GET /files-by-key/metadata` (a `head_object`) still returns only the core fields (key, size, type, uploaded-at). Persisting metadata to avoid the re-download is tracked in the tech-debt tracker.
+> Note: extraction is **not** persisted. It is computed only on demand: the `/files-by-key/detail` endpoint re-downloads the object and re-runs extraction, so the checksums/EXIF/PDF fields cost a full object download and are size-guarded (objects above `max_file_size` are refused with 413). The cheap `GET /files-by-key/metadata` (a `head_object`) still returns only the core fields (key, size, type, uploaded-at). Persisting metadata to avoid the re-download is tracked in the tech-debt tracker.
 
 ## Core Functions
 - `services/api/app/service/metadata.py`: `extract_metadata()`, `_extract_image_metadata()`, `_extract_pdf_metadata()`, `_image_warning()`
@@ -35,7 +33,7 @@ Extract rich metadata (checksums, image/PDF fields) from stored objects, on dema
 - Audio/Video (optional): duration_seconds, codec, bitrate: **reserved in the model but not yet extracted**; `extract_metadata()` only populates image and PDF fields today, so these are always null
 
 ## Flow
-- Extraction runs **on demand**, not at upload: the direct-to-B2 upload never streams bytes through the API
+- Extraction runs **on demand**, only for the explorer's preview dialog
 - `get_file_detail()` heads the object (rejecting >`max_file_size`), downloads it via `get_object_bytes()`, and calls `extract_metadata()` with the object's real `head_object` LastModified time
 - `extract_metadata()` computes MD5 and SHA-256 hashes
 - If image: opens with Pillow, extracts dimensions and EXIF data. A failure sets `metadata_warning` instead of returning nothing: a `DecompressionBombError` (image above Pillow's decode ceiling) gets a message naming that limit, anything else a generic decode message
@@ -53,7 +51,7 @@ Extract rich metadata (checksums, image/PDF fields) from stored objects, on dema
 - Large file → hashing may be slow (computed in-memory)
 
 ## UX States
-- Collapsed (default): the Files preview dialog shows a "Detailed metadata" toggle (the verify response has `metadata: null`, so completed upload rows no longer carry inline metadata and only offer "View in Files")
+- Collapsed (default): the Files preview dialog shows a "Detailed metadata" toggle
 - Expanded (preview): lazily fetches `/files-by-key/detail`: shows a skeleton while loading, an inline error if the recompute/download fails, then `FileMetadataPanel`
 - Non-image/non-PDF file: only common fields shown (hashes, size, extension): no image/PDF/media sections
 - Skipped extraction: `FileMetadataPanel` renders `metadata_warning` as an inline note under Checksums, so "no Image section" is never unexplained
@@ -68,4 +66,4 @@ Extract rich metadata (checksums, image/PDF fields) from stored objects, on dema
 
 ## Related Docs
 - [ARCHITECTURE.md](../../ARCHITECTURE.md)
-- [File Upload](file-upload.md)
+- [Bucket Explorer](file-browser.md)

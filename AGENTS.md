@@ -1,9 +1,9 @@
-<!-- last_verified: 2026-08-06 -->
+<!-- last_verified: 2026-12-15 -->
 # AGENTS.md
 
 This is the authoritative control surface for all coding agents. Read this first.
 
-Additions to the Vibe Coding Starter Kit must be useful to applications across different domains. Develop use-case-specific functionality as independent samples.
+This sample expands real robot captures into synthetic training clips with NVIDIA Cosmos-Transfer2.5 on one GPU, labels every clip as synthetic, records its full lineage, and publishes immutable, checksummed releases to Backblaze B2. Keep changes within that scope; build other use cases as separate samples.
 
 ## Instruction Authority
 
@@ -20,26 +20,24 @@ packages/shared/   Shared TypeScript types, generated from the API contract
 docs/              System of record (features, workflows, security, reliability)
 docs/exec-plans/   Execution plans, tech debt, and sample.json (the gen:docs input)
 scripts/gen/       Generator policy: API naming, sample-manifest schema
-infra/vercel/      Vercel deployment contract
-infra/railway/     Railway delivery contract (per-service railway.json at their service roots)
 ```
 <!-- gen:end agents-repo-map -->
 
 ## 2. Shared Scaffolding Contract
 
-These pieces are shared scaffolding rather than app-specific code: keep them, and adapt only what this app actually requires.
-
 **Keep as-is (do not strip, rename, or replace)**
-- **UI kit / design system.** `apps/web/src/components/ui/` (shadcn primitives), the design tokens in `apps/web/src/app/globals.css`, and the `/design` reference page. Build new screens with these primitives; never edit the generated `components/ui/` files directly. Restyling happens through tokens in `globals.css`.
-- **File Explorer.** `/files` route, `apps/web/src/app/files/`, and `apps/web/src/components/files/`. The Files sidebar entry in `apps/web/src/components/layout/app-sidebar.tsx` stays.
-- **Upload.** `/upload` route, `apps/web/src/app/upload/`, and `apps/web/src/components/upload/`. The Upload sidebar entry stays.
-- The sidebar nav itself (Dashboard, Upload, Files, Settings, plus the Design System utility link).
+- **UI kit / design system.** `apps/web/src/components/ui/` (shadcn primitives), the tokens in `apps/web/src/app/globals.css`, and the `/design` page. Never edit generated `components/ui/` files; restyle through tokens.
+- **Bucket explorer.** `/files`, `apps/web/src/app/files/`, `apps/web/src/components/files/`, and its sidebar entry. It browses the whole bucket; its delete guard (409 under `synthetic/` and `releases/`) stays.
+- The sidebar nav (Dataset library, New run, Bucket explorer, Settings, plus Design System).
 
-**Adapt to this app**
-- **Dashboard.** `/` route and `apps/web/src/components/dashboard/` (stats cards, upload chart, recent uploads table) are illustrative defaults. Replace them with metrics, charts, and tables that reflect what this app actually does (e.g. transcripts processed, embeddings indexed, classifications run). New aggregations must flow through the same `runtime -> service -> repo` layering and be exposed via TanStack Query hooks in `apps/web/src/lib/queries.ts`: no bare `useEffect + fetch`, and no hand-added `qk` entry: query keys come from `pnpm gen:api`.
-- Update `docs/features/dashboard.md` in the same PR as any dashboard change (see §9).
+**Sample rules (treat a deviation as a defect)**
+- **Guardrails stay on.** Never add a setting, flag or code path that disables Cosmos guardrails, sets `COSMOS_SMOKE`, drops `--no-keep-going`, or weakens the gate in `services/api/app/service/guardrail.py`. The NVIDIA Open Model License requires them.
+- **One pin registry.** Code commit, model revisions, licenses, Canny thresholds and the preset live only in `services/api/app/config/cosmos.py`. A version bump re-reads the upstream sources cited there and updates the README model table.
+- **Lineage is complete or the run fails.** Every manifest entry passes `service/manifest.py::missing_lineage`; every clip carries the synthetic MP4 tags.
+- **Releases are immutable.** No endpoint, CLI command or explorer action edits or deletes anything under `releases/`; `_SUCCESS.json` is written last.
+- **The API never imports torch.** The model runs as a subprocess in its own Python 3.10 venv; `services/api/requirements.txt` stays light.
 
-**Why this contract exists**: the UI kit, Files, and Upload pages are the reusable B2-backed scaffolding; stripping them costs the app its whole storage surface. The dashboard is the one screen designed to be rewritten per app.
+New screens use TanStack Query hooks in `apps/web/src/lib/queries.ts` (no bare `useEffect + fetch`) and keys from `pnpm gen:api`.
 
 ## 3. Architectural Invariants
 
@@ -228,8 +226,6 @@ If documentation and implementation conflict, update docs in the same PR. Docume
 | The API contract itself | [docs/api/openapi.json](docs/api/openapi.json) |
 | Execution plans | [docs/exec-plans/](docs/exec-plans/) |
 | Tech debt | [docs/exec-plans/tech-debt-tracker.md](docs/exec-plans/tech-debt-tracker.md) |
-| Deploying to vercel | [infra/vercel/README.md](infra/vercel/README.md) |
-| Deploying to railway | [infra/railway/README.md](infra/railway/README.md) |
 <!-- gen:end agents-doc-map -->
 
 ## 11. When Unsure
@@ -247,7 +243,4 @@ If documentation and implementation conflict, update docs in the same PR. Docume
 ## 13. External Delivery
 
 - Never provision, deploy, migrate, publish, or create an externally reachable preview without the user's explicit approval.
-- For approved Railway or Vercel work, follow the selected platform's delivery
-  contract ([infra/railway/README.md](infra/railway/README.md) or
-  [infra/vercel/README.md](infra/vercel/README.md)) for configuration, review,
-  verification, rollback, and cleanup.
+- GPU hosts cost money while they run: follow [infra/gpu-vm/README.md](infra/gpu-vm/README.md), reach the UI only through an SSH tunnel, and destroy the host when the work ends. This sample has no Vercel or Railway target.

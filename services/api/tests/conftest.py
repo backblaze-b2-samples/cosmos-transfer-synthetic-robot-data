@@ -74,8 +74,6 @@ def reset_shared_module_state():
     with metrics._lock:
         metrics._request_count.clear()
         metrics._request_duration_sum.clear()
-        metrics._upload_count = 0
-        metrics._upload_errors = 0
     yield
     cached_get_s3_client.cache_clear()
 
@@ -92,3 +90,36 @@ def isolate_download_counter(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "download_count_file", str(counter_path))
     monkeypatch.setattr(counter, "_count", 0)
     yield
+
+
+@pytest.fixture
+def memstore(tmp_path, monkeypatch):
+    """In-memory object store, synchronous jobs, stub generator, temp staging."""
+    from app.config import settings
+    from app.repo import object_store
+    from app.service import jobs
+    from tests.fakes import MemoryObjectStore
+
+    store = MemoryObjectStore()
+    object_store.set_object_store(store)
+    jobs.set_inline(True)
+    monkeypatch.setattr(settings, "staging_dir", str(tmp_path / "staging"))
+    monkeypatch.setattr(settings, "generator", "stub")
+    monkeypatch.setattr(settings, "data_prefix", "robot-data/")
+    yield store
+    jobs.set_inline(False)
+    object_store.set_object_store(None)
+
+
+@pytest.fixture
+def seeded(memstore, tmp_path):
+    """Two tiny capture clips seeded the way the CLI seeds them."""
+    from app.service.captures import seed_capture
+    from tests.fakes import tiny_clip
+
+    clips = []
+    for name in ("a.mp4", "b.mp4"):
+        path = tiny_clip(tmp_path / "src" / name)
+        clips.append(seed_capture(path, "arm-1", "s1", source="testsrc2", license="CC0-1.0",
+                                  store=memstore))
+    return clips

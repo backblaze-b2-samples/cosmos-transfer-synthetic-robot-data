@@ -1,7 +1,7 @@
 // Single source of truth for app identity. Rename here to rebrand a clone of this starter.
-export const APP_NAME = "Vibe Coding Starter Kit";
+export const APP_NAME = "Cosmos Transfer Synthetic Robot Data";
 export const APP_DESCRIPTION =
-  "File management dashboard template powered by Backblaze B2";
+  "Guarded synthetic robot video with Cosmos-Transfer2.5, traced and released on Backblaze B2";
 
 /**
  * URL- and storage-safe form of APP_NAME ("My Sample App" -> "my-sample-app").

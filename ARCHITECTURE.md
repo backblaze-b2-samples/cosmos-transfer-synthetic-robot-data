@@ -1,20 +1,25 @@
-<!-- last_verified: 2026-08-06 -->
+<!-- last_verified: 2026-12-15 -->
 # Architecture
 
 ## Components
 
 <!-- gen:begin arch-components -->
-A well-engineered full-stack foundation (dashboard, drag-and-drop upload and a file browser) with Backblaze B2 storage already wired in, so builders skip the boilerplate loop.
+Generate synthetic variations of real robot captures with NVIDIA Cosmos-Transfer2.5 on one GPU, with every guardrail enabled, and publish them to Backblaze B2 as immutable, checksummed dataset releases whose clips trace back to their source capture, control input and generation settings.
 
-- **apps/web/**: Next.js 16, React 19, Tailwind v4, shadcn/ui, TanStack Query, Recharts
-  - File Upload (`/upload`): drag-and-drop upload with real-time progress
-  - File Browser (`/files`): list, preview, download, delete files
-  - Dashboard (`/`): stats cards, upload chart, recent uploads
-  - Settings (`/settings`): theme plus labelled demo preference fields
-- **services/api/**: FastAPI, Python 3.12+, boto3, Pydantic v2, Pillow, pypdf
+- **apps/web/**: Next.js 16, React 19, Tailwind v4, shadcn/ui, TanStack Query
+  - Dataset Library (`/`): captures, runs and releases under the sample's own prefix
+  - Guarded Generation (`/runs/new`): fixed-seed Cosmos-Transfer2.5-2B variations with all guardrails on
+  - Lineage Manifest (`/run`): per-clip source, checksum, prompt, controls, model, revision, license, seed and synthetic label
+  - Immutable Releases (`/release`): versioned release prefixes with a SHA-256 for every object
+  - Bucket Explorer (`/files`): browse, preview and download every object in the bucket
+  - Settings (`/settings`): theme and default dataset name
+- **services/api/**: FastAPI, Python 3.12+, boto3, Pydantic v2, OpenCV, imageio-ffmpeg; NVIDIA Cosmos-Transfer2.5 and PyTorch in a pinned Python 3.10 venv on the GPU host
   - REST API for every operation the frontend consumes, exported to `docs/api/openapi.json`
   - Backblaze B2 (S3-compatible API) access isolated in the `repo/` layer
-  - Metadata Extraction: image dimensions, EXIF, PDF info, checksums
+  - Capture Staging: stage robot captures from B2 and verify their SHA-256
+  - Edge Controls: Canny edge control videos stored with each run
+  - Replay: re-run one manifest entry with the same settings
+  - Metadata Extraction: image dimensions, EXIF, PDF info, checksums in the explorer
   - Structured JSON logging with request tracing, plus `/health` and Prometheus `/metrics`
 - **packages/shared/**: TypeScript types generated from the API contract by `pnpm gen:api`, consumed by `apps/web/` as a workspace dependency (pnpm workspaces)
 <!-- gen:end arch-components -->
@@ -28,7 +33,8 @@ types/     Pydantic models: no logic, no imports from other layers
   |
 config/    Settings (pydantic-settings): depends only on types
   |
-repo/      Data access (boto3 B2 client): no business logic
+repo/      Data access and external adapters (boto3, ffmpeg, OpenCV, the
+           Cosmos subprocess): no business logic
   |
 service/   Business logic: calls repo, returns types
   |
@@ -62,33 +68,43 @@ services/api/
 
 ## Boundary Invariants
 
-- **No external SDK leakage**: `boto3` is only imported in `app/repo/`. All other layers interact with B2 through the repo interface.
-- **No raw dicts at boundaries**: All data crossing layer boundaries uses typed Pydantic models.
-- **No cross-layer mutable state**: Configuration is read-only after init, and no mutable state is shared *between* layers. Intra-layer caches/counters (the listing cache in `repo/list_cache.py`, the B2 connectivity cache in `repo/b2_client.py`, the download counter in `repo/counter.py`, the rate-limit and metrics state in `runtime/`) are module-local and guarded by a `threading.Lock`. The listing cache also owns the only background thread in the app: a stale entry is served immediately while that thread re-scans (stale-while-revalidate), and `main.lifespan` warms it once at startup so no user pays for the cold full-bucket scan.
-- **Validated inputs**: All HTTP inputs validated by FastAPI/Pydantic. File keys reject empty and path-traversal patterns; optional prefix confinement via `ALLOWED_KEY_PREFIX` (off by default).
+- **No external SDK leakage**: `boto3` is only imported in `app/repo/`. The pipeline reaches B2 through the `ObjectStore` protocol in `repo/object_store.py`, implemented over the one boto3 client in `repo/b2_client.py` (so every call carries the `b2ai-cosmos-synthetic-data-releases` user agent and the endpoint derived from `B2_REGION`). Unit tests swap in an in-memory store.
+- **The model runs out of process**: `repo/generators.py` runs the pinned upstream CLI (`examples/inference.py`) as a subprocess in its own Python 3.10 venv. The API process never imports torch, so `services/api/requirements.txt` stays light and the whole app runs on a laptop with the stub generator.
+- **Guardrails cannot be turned off from the app**: no setting, endpoint or CLI flag disables them. Preflight refuses a run when `COSMOS_SMOKE` is set; the child process always gets `--no-keep-going` and `HF_HUB_OFFLINE=1`; the guardrail gate in `service/guardrail.py` decides from the exit code and log lines before anything is labeled or stored.
+- **No raw dicts at boundaries**: All data crossing layer boundaries uses typed Pydantic models; generator outcomes and pins are frozen dataclasses.
+- **No cross-layer mutable state**: Configuration is read-only after init. Intra-layer state (listing cache, B2 connectivity cache, download counter, rate-limit and metrics state, the job queue in `service/jobs.py`) is module-local and lock-guarded. `service/errors.py` holds the one process write lock for run records, manifests and release version allocation.
+- **Validated inputs**: All HTTP inputs validated by FastAPI/Pydantic. Robot, session and dataset names match `^[a-z0-9][a-z0-9-]{0,62}$`; run and clip ids match `<YYYYMMDDTHHMMSSZ>-<8 hex>`; source keys must be `.mp4` captures of the requested robot and session. File keys reject empty and path-traversal patterns.
+
+## Generation Pipeline
+
+One run is `stage -> controls -> generate -> gate -> label -> manifest`, executed by one in-process worker thread (one GPU job at a time; not a scheduler):
+
+1. **Stage** (`repo/staging.py`): download each capture to `STAGING_DIR` and check its SHA-256 against the `sha256` object metadata recorded at seed time.
+2. **Controls** (`repo/edge_control.py`): Canny edges at the upstream `medium` thresholds (100/200), same resolution, frame count and fps as the source; stored under `synthetic/<run>/controls/` and passed to the model as `edge.control_path`.
+3. **Generate** (`repo/generators.py`): Cosmos-Transfer2.5-2B through the pinned CLI with all of the run's specs in one call, or the CPU stub. `GENERATOR=auto` picks Cosmos only with a CUDA GPU and `COSMOS_TRANSFER_DIR`.
+4. **Gate** (`service/guardrail.py`): fail on a non-zero exit, a block line, a disabled-guardrail line, or a clip without both pass lines. The log is stored either way.
+5. **Label** (`repo/mp4_labels.py`): remux with container tags (`synthetic=true`, `ai_generated=true`, ...), read them back, upload under `clips/`.
+6. **Manifest** (`service/manifest.py`): one complete lineage entry per clip, written to `manifest.jsonl` and the run record.
+
+Releases copy a complete run server-side to `releases/<dataset>/v<N>/` and write `_SUCCESS.json` last. Pins (code commit, model revisions, licenses, the preset) live in one module, `app/config/cosmos.py`.
+
+### Key layout
+
+```
+robot-data/capture/<robot>/<session>/<clip>.mp4          metadata: sha256, source, license
+robot-data/synthetic/<run>/run.json                      run record (status, inputs, entries)
+robot-data/synthetic/<run>/controls/<stem>.edge.mp4      the control the model used
+robot-data/synthetic/<run>/clips/<clip_id>.mp4           labeled synthetic clip
+robot-data/synthetic/<run>/manifest.jsonl                one lineage entry per clip
+robot-data/synthetic/<run>/logs/generation.log           kept for passed and failed runs
+robot-data/releases/<dataset>/v<N>/{clips/,controls/,manifest.jsonl,_SUCCESS.json}
+```
 
 ## Deployment
 
-- **Local dev**: `pnpm dev` runs both services via `concurrently`
-  - Web: `localhost:3000`
-  - API: `localhost:8000`
-- **Railway**: two services from the same repository: `web` builds from the
-  repository root because it consumes `packages/shared`; `api` builds from
-  `services/api`. Each service's versioned config sits at its own root (`railway.json` and `services/api/railway.json`), the default path Railway
-  discovers, so a one-click template deploy inherits the same build, start, and
-  health behavior with nothing to configure by hand. The human-approved
-  staging/production contract lives in [infra/railway/README.md](infra/railway/README.md).
-- **Vercel**: one project using [Vercel Services](https://vercel.com/docs/services):
-  the `web` (Next.js) and `api` (FastAPI) services build from the same repo and
-  share one origin: the web app at `/`, the API under `/api`. The repo-root
-  `vercel.json` declares both services and routes `/api/*` to the API service;
-  the Vercel-only `services/api/index.py` strips the `/api` prefix so FastAPI
-  keeps its native paths (`/health`, `/files`, …). Uploads go directly from the
-  browser to B2 via a presigned PUT (see
-  [File Upload](docs/features/file-upload.md)), so they bypass the Function's
-  4.5 MB payload ceiling entirely: the bucket must allow the deploy origin in
-  its CORS. A two-separate-Projects alternative and the full delivery contract
-  live in [infra/vercel/README.md](infra/vercel/README.md).
+- **Local dev**: `pnpm dev` runs both services via `concurrently` (web `localhost:3000`, API `localhost:8000`). Without a CUDA GPU the API uses the stub generator, so the whole flow (stage, controls, label, manifest, publish, verify, replay) runs on any laptop.
+- **GPU host**: real generation needs one NVIDIA GPU with driver >= 570.124.06 (reference run: one A100 80 GB). [infra/gpu-vm/README.md](infra/gpu-vm/README.md) covers the setup (`pnpm setup:cosmos`), running the API with `GENERATOR=cosmos`, reaching the UI over an SSH tunnel, and destroying the host when done.
+- **No hosted deployment target**: the serverless targets the starter kit supports cannot host a CUDA generator, so this sample ships none (`deployment_targets` is empty). The `infra/vercel/` and `infra/railway/` runbooks are starter-kit scaffolding kept for the doc generator; this sample has no Vercel or Railway config.
 
 External provisioning and deployment remain explicit user-approved actions.
 
@@ -96,45 +112,50 @@ External provisioning and deployment remain explicit user-approved actions.
 
 <!-- gen:begin arch-data-stores -->
 - **Backblaze B2 (S3-compatible API)**: the only data store; there is no application database
-  - Every object this app writes lives under the `uploads/` key prefix of one bucket
+  - Every object this app writes lives under the `robot-data/` key prefix of one bucket
   - Listing, per-key metadata and presigned URLs all come from the S3 surface below
-  - The primary entity is `FileMetadata`; one file is one object
+  - The primary entity is `RunRecord`; one run is one object
 <!-- gen:end arch-data-stores -->
 
 ## External Services
 
 <!-- gen:begin arch-external-services -->
 - **Backblaze B2 (S3-compatible API)**: reached only through `services/api/app/repo/`, using:
-  - `put_object`: store an uploaded object
-  - `presigned PUT`: the browser uploads bytes directly to B2, bypassing the Function payload cap
-  - `list_objects_v2`: the shared full-bucket listing behind the file list and the stats cards
-  - `head_object`: cheap per-key metadata, and the /health connectivity probe
-  - `get_object`: re-read bytes to recompute rich metadata on demand
-  - `presigned GET`: download and inline preview URLs
-  - `delete_object`: remove an object
+  - `get_object`: stage source clips, read run records and manifests, and re-read release objects to verify checksums
+  - `put_object`: store captures, control videos, labeled clips, manifests, logs and each release's _SUCCESS.json
+  - `list_objects_v2`: list captures, runs and release versions, and back the full-bucket explorer
+  - `head_object`: read a capture's recorded checksum before download, and the /health probe
+  - `copy_object`: copy a run's clips and controls into a new release prefix server-side
+  - `delete_object`: delete an unpublished run
+  - `presigned GET`: inline playback of source, control and generated clips, and explorer downloads
 <!-- gen:end arch-external-services -->
 
 ## Trust Boundaries
 
 See [docs/SECURITY.md](docs/SECURITY.md) for full security documentation.
 
-- **Frontend -> API**: CORS-restricted to configured origins. `CORSMiddleware` is registered LAST in `main.py` (outermost) so it wraps **every** response, including uncaught-exception 500s: otherwise the browser would block error responses and the UI would only see an opaque "network error". See [docs/RELIABILITY.md](docs/RELIABILITY.md#error-handling). A per-IP rate-limit middleware sits inner to CORS; see [docs/SECURITY.md](docs/SECURITY.md#rate-limiting).
-- **API -> B2**: authenticated via application keys, signature v4
-- **Client -> B2**: presigned URLs for download (10-min expiry, forced attachment)
+- **Frontend -> API**: CORS-restricted to configured origins. `CORSMiddleware` is registered LAST in `main.py` (outermost) so it wraps **every** response, including uncaught-exception 500s. See [docs/RELIABILITY.md](docs/RELIABILITY.md#error-handling). A per-IP rate-limit middleware sits inner to CORS; see [docs/SECURITY.md](docs/SECURITY.md#rate-limiting).
+- **API -> B2**: authenticated via application keys, signature v4, S3-compatible API only.
+- **Client -> B2**: presigned GET URLs only (10-min expiry): inline for video playback and previews, attachment for downloads. The bucket stays private and the browser never writes to it.
+- **API -> Cosmos subprocess**: local process on the same host; inputs are files the API wrote (spec JSONs, staged clips, controls); the child gets the API environment minus `COSMOS_SMOKE`, plus `HF_HUB_OFFLINE=1`.
+- **Hugging Face**: contacted only by `infra/gpu-vm/setup_cosmos.sh` (with `HF_TOKEN`) to fetch the pinned snapshots; never during generation.
 
 ## Data Flows
 
-- **Upload**: Browser -> `POST /upload/presign` (API validates the declared file + signs a PUT) -> Browser PUTs bytes **directly to B2** -> `POST /upload/verify` (API HEADs + Range-sniffs the stored object) -> response
-- **List**: Browser -> `GET /files` -> service calls repo -> returns file list
-- **Download**: Browser -> `GET /files/{key}/download` -> service validates key -> repo generates presigned URL -> browser downloads
-- **Delete**: Browser -> `DELETE /files/{key}` -> service validates key -> repo deletes from B2
+- **Seed**: CLI `seed-capture` / `fetch-fixtures` -> SHA-256 computed locally -> `put_object` with `sha256`, `source`, `license` metadata
+- **Run**: Browser -> `POST /runs` (202) -> worker: `head_object` + `get_object` (stage) -> `put_object` controls -> subprocess -> `put_object` log -> gate -> `put_object` clips, manifest, run record; the browser polls `GET /runs/{id}`
+- **Publish**: Browser -> `POST /releases` -> `list_objects_v2` (next version, empty prefix) -> `copy_object` clips and controls -> `put_object` manifest -> `put_object` `_SUCCESS.json` last
+- **Verify**: Browser -> `POST /releases/{dataset}/v{N}/verify` -> `get_object` of every listed object -> SHA-256 comparison
+- **Playback**: Browser -> `GET /files-by-key/preview?key=` -> presigned inline GET -> `<video>` streams from B2
+- **Explorer delete**: Browser -> `DELETE /files-by-key?key=` -> 409 under `synthetic/` and `releases/`, else `delete_object`
 
 ## Observability
 
-- Structured JSON logging on all requests with `request_id`
-- Request timing middleware (logs duration per request; also the catch-all that converts uncaught exceptions to a typed JSON 500)
-- `/metrics` endpoint (Prometheus format: request count, latency, upload count)
-- `/health` endpoint (B2 connectivity check)
+- Structured JSON logging on all requests with `request_id`; run failures are logged and recorded on the run
+- Request timing middleware (duration per request; also the catch-all that converts uncaught exceptions to a typed JSON 500)
+- `/metrics` endpoint (Prometheus format: request count and latency)
+- `/health` endpoint (B2 connectivity check); `/model` reports the active generator, why it was chosen, and whether CUDA is visible
+- Every run keeps its generation log in B2 at `synthetic/<run>/logs/generation.log`
 
 ## API Contract
 
@@ -157,6 +178,8 @@ still in step.
 | --- | --- | --- |
 | `DELETE /files-by-key` | `DeleteFileResponse` | `fileByKeyDelete` |
 | `DELETE /files/{key}` | `DeleteFileResponse` | `legacyFileDelete` |
+| `DELETE /runs/{run_id}` | `DeleteRunResponse` | `deleteRun` |
+| `GET /captures` | `CaptureClip[]` | `captures` |
 | `GET /files` | `FileMetadata[]` | `files` |
 | `GET /files-by-key/detail` | `FileMetadataDetail` | `fileByKeyDetail` |
 | `GET /files-by-key/download` | `FileUrlResponse` | `fileByKeyDownload` |
@@ -169,8 +192,15 @@ still in step.
 | `GET /files/stats/activity` | `DailyUploadCount[]` | `uploadActivity` |
 | `GET /health` | `HealthStatus` | `health` |
 | `GET /metrics` | n/a | _server-only_ |
-| `POST /upload/presign` | `PresignUploadResponse` | `uploadPresign` |
-| `POST /upload/verify` | `FileUploadResponse` | `uploadVerify` |
+| `GET /model` | `ModelInfo` | `model` |
+| `GET /releases` | `ReleaseSummary[]` | `releases` |
+| `GET /releases/{dataset}/v{version}` | `ReleaseRecord` | `release` |
+| `GET /runs` | `RunSummary[]` | `runs` |
+| `GET /runs/{run_id}` | `RunRecord` | `run` |
+| `POST /releases` | n/a | `publishRelease` |
+| `POST /releases/{dataset}/v{version}/verify` | `ReleaseVerification` | `verifyRelease` |
+| `POST /runs` | n/a | `createRun` |
+| `POST /runs/{run_id}/entries/{clip_id}/replay` | n/a | `replayEntry` |
 <!-- gen:end arch-api-contract -->
 
 ## Canonical Files
@@ -203,11 +233,16 @@ Generated: **never hand-edit**; change the source and re-run the command:
 ## Core Features
 
 <!-- gen:begin arch-core-features -->
-- [File Upload](docs/features/file-upload.md): drag-and-drop upload with real-time progress
-- [File Browser](docs/features/file-browser.md): list, preview, download, delete files
-- [Dashboard](docs/features/dashboard.md): stats cards, upload chart, recent uploads
-- [Metadata Extraction](docs/features/metadata-extraction.md): image dimensions, EXIF, PDF info, checksums
-- [Settings](docs/features/settings.md): theme plus labelled demo preference fields
+- [Dataset Library](docs/features/dataset-library.md): captures, runs and releases under the sample's own prefix
+- [Capture Staging](docs/features/capture-staging.md): stage robot captures from B2 and verify their SHA-256
+- [Edge Controls](docs/features/edge-controls.md): Canny edge control videos stored with each run
+- [Guarded Generation](docs/features/generation.md): fixed-seed Cosmos-Transfer2.5-2B variations with all guardrails on
+- [Lineage Manifest](docs/features/lineage-manifest.md): per-clip source, checksum, prompt, controls, model, revision, license, seed and synthetic label
+- [Immutable Releases](docs/features/releases.md): versioned release prefixes with a SHA-256 for every object
+- [Replay](docs/features/replay.md): re-run one manifest entry with the same settings
+- [Bucket Explorer](docs/features/file-browser.md): browse, preview and download every object in the bucket
+- [Metadata Extraction](docs/features/metadata-extraction.md): image dimensions, EXIF, PDF info, checksums in the explorer
+- [Settings](docs/features/settings.md): theme and default dataset name
 <!-- gen:end arch-core-features -->
 
 ## References
@@ -216,6 +251,4 @@ Generated: **never hand-edit**; change the source and re-run the command:
 - [docs/SECURITY.md](docs/SECURITY.md): security principles and implementation
 - [docs/RELIABILITY.md](docs/RELIABILITY.md): reliability expectations
 - [AGENTS.md](AGENTS.md): architectural invariants and agent instructions
-- [infra/vercel/README.md](infra/vercel/README.md): Vercel deployment contract
-- [infra/railway/README.md](infra/railway/README.md): Railway delivery contract
 <!-- gen:end arch-references -->

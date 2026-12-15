@@ -87,9 +87,9 @@ test("the README header renders the tagline, B2 attribution, and stack and featu
   const header = kit.read("README.md").split("<!-- gen:end readme-header -->")[0];
   assert.match(header, /Build your next app\. A sample application backed by B2\./);
   assert.match(header, /Built for developers and AI coding agents/);
-  assert.match(header, /\[Backblaze B2\]\([^\n]+utm_content=b2ai-oss-start\)/);
+  assert.match(header, /\[Backblaze B2\]\([^\n]+utm_content=b2ai-cosmos-synthetic-data-releases\)/);
   assert.match(header, /\*\*What you get out of the box:\*\*\n- Full-stack dashboard UI/);
-  assert.match(header, /^- File Upload: drag-and-drop upload with real-time progress$/m);
+  assert.match(header, /^- Dataset Library: captures, runs and releases under the sample's own prefix$/m);
   assert.match(header, /^- Backend with a strict layered architecture and structural tests/m);
   assert.match(header, /^- Agent-optimized docs:/m);
 });

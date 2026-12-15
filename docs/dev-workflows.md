@@ -44,7 +44,7 @@ and the release process. Two companion docs carry the reference material:
 <!-- gen:end dev-commands -->
 
 Before the first E2E run, install Chromium with
-`pnpm --filter @vibe-coding-starter-kit/web exec playwright install chromium`.
+`pnpm --filter @cosmos-transfer-synthetic-robot-data/web exec playwright install chromium`.
 
 What each gate checks, its prerequisites, and how to recover when one fails:
 [verification.md](verification.md).
@@ -132,7 +132,7 @@ future issue and PR body and could never be corrected retroactively.
 
 ### Review ownership
 
-This starter kit has no `CODEOWNERS` file, so GitHub assigns no reviewer
+This sample has no `CODEOWNERS` file, so GitHub assigns no reviewer
 automatically: request one manually. This is the canonical statement of that
 status: if `CODEOWNERS` is ever added, update this section, and the templates
 that point here stay correct without edits.

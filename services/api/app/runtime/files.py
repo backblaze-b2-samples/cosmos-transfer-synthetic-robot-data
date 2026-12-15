@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 from app.service.files import (
     FileKeyError,
     FileNotFoundServiceError,
+    FileProtectedError,
     FileTooLargeServiceError,
     get_download_url,
     get_file,
@@ -80,6 +81,8 @@ def _delete_file_response(key: str) -> DeleteFileResponse:
         remove_file(key)
     except FileKeyError as e:
         raise HTTPException(status_code=400, detail=e.detail) from None
+    except FileProtectedError as e:
+        raise HTTPException(status_code=409, detail=e.detail) from None
     except RuntimeError:
         raise HTTPException(status_code=500, detail="Failed to delete file") from None
     logger.info("File deleted: key=%s", key)

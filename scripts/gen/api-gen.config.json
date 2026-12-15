@@ -41,14 +41,26 @@
     "get /files/{key}/preview": { "route": "legacyFilePreview" },
     "get /files/{key}": { "route": "legacyFileMetadata" },
     "delete /files/{key}": { "route": "legacyFileDelete" },
-    "post /upload/presign": { "route": "uploadPresign" },
-    "post /upload/verify": { "route": "uploadVerify" }
+    "get /model": { "route": "model", "query": { "name": "model", "segments": ["model"] } },
+    "get /captures": { "route": "captures", "query": { "name": "captures", "segments": ["captures"] } },
+    "post /runs": { "route": "createRun" },
+    "get /runs": { "route": "runs", "query": { "name": "runs", "segments": ["runs", "list"] } },
+    "get /runs/{run_id}": { "route": "run", "query": { "name": "run", "segments": ["runs", "detail"] } },
+    "delete /runs/{run_id}": { "route": "deleteRun" },
+    "post /runs/{run_id}/entries/{clip_id}/replay": { "route": "replayEntry" },
+    "post /releases": { "route": "publishRelease" },
+    "get /releases": { "route": "releases", "query": { "name": "releases", "segments": ["releases", "list"] } },
+    "get /releases/{dataset}/v{version}": {
+      "route": "release",
+      "query": { "name": "release", "segments": ["releases", "detail"] }
+    },
+    "post /releases/{dataset}/v{version}/verify": { "route": "verifyRelease" }
   },
 
   "escapeHatch": {
     "$comment": "The generator owns the mechanical slice only. Everything named here is hand-written on purpose because it encodes per-app judgement the contract does not describe, and `pnpm gen:api` never writes to these paths. If you need behaviour the generator cannot express, it belongs in one of these files, not in a generated one.",
     "handWritten": {
-      "apps/web/src/lib/api-client.ts": "error policy, API base resolution, the legacy-route fallback, CORS diagnostics and the XHR upload transport",
+      "apps/web/src/lib/api-client.ts": "error policy, API base resolution, the legacy-route fallback and CORS diagnostics",
       "apps/web/src/lib/queries.ts": "every caching, polling, invalidation and query-vs-mutation decision",
       "packages/shared/src/types.ts": "the public barrel: re-exports the generated types and adds frontend-only types the API knows nothing about"
     }

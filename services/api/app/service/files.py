@@ -15,6 +15,7 @@ from app.repo import (
     list_files,
     prewarm_listing,
 )
+from app.repo.keys import is_protected
 from app.service.metadata import extract_metadata
 from app.types import FileMetadata, FileMetadataDetail, UploadStats
 from app.types.formatting import humanize_bytes
@@ -57,6 +58,23 @@ class FileTooLargeServiceError(Exception):
     def __init__(self, detail: str = "File too large for detailed metadata"):
         self.detail = detail
         super().__init__(detail)
+
+
+class FileProtectedError(Exception):
+    """Raised when the explorer is asked to delete a lineage object.
+
+    Objects under `<DATA_PREFIX>synthetic/` back a run's lineage and objects
+    under `<DATA_PREFIX>releases/` belong to an immutable release, so the
+    bucket explorer refuses to delete them (HTTP 409). Unpublished runs are
+    deleted as a whole from the Dataset library instead.
+    """
+
+    def __init__(self, key: str):
+        self.detail = (
+            f"'{key}' is part of a generation run or a dataset release. Runs are "
+            "deleted from the Dataset library; releases are immutable."
+        )
+        super().__init__(self.detail)
 
 
 def validate_key(key: str) -> None:
@@ -176,8 +194,11 @@ def get_download_url(key: str) -> str:
 
 
 def remove_file(key: str) -> None:
-    """Validate key and delete the file. Raises RuntimeError on B2 failure."""
+    """Validate key and delete the file. Raises FileProtectedError for lineage
+    objects and RuntimeError on B2 failure."""
     validate_key(key)
+    if is_protected(key):
+        raise FileProtectedError(key)
     delete_file(key)
 
 

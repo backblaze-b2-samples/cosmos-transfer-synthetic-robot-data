@@ -1,85 +1,57 @@
 {
   "$schema": "../../scripts/gen/sample.schema.json",
   "schema_version": 1,
-  "name": "Vibe Coding Starter Kit",
-  "slug": "vibe-coding-starter-kit",
-  "package_scope": "@vibe-coding-starter-kit",
-  "purpose": "A well-engineered full-stack foundation (dashboard, drag-and-drop upload and a file browser) with Backblaze B2 storage already wired in, so builders skip the boilerplate loop.",
-  "tagline": "Stop wiring boilerplate and start building.",
-  "primary_entity": { "schema": "FileMetadata", "singular": "file", "plural": "files" },
+  "name": "Cosmos Transfer Synthetic Robot Data",
+  "slug": "cosmos-transfer-synthetic-robot-data",
+  "package_scope": "@cosmos-transfer-synthetic-robot-data",
+  "purpose": "Generate synthetic variations of real robot captures with NVIDIA Cosmos-Transfer2.5 on one GPU, with every guardrail enabled, and publish them to Backblaze B2 as immutable, checksummed dataset releases whose clips trace back to their source capture, control input and generation settings.",
+  "tagline": "Synthetic robot video you can trace back to the real capture it came from.",
+  "primary_entity": { "schema": "RunRecord", "singular": "run", "plural": "runs" },
   "features": [
-    {
-      "title": "File Upload",
-      "route": "/upload",
-      "doc": "docs/features/file-upload.md",
-      "summary": "drag-and-drop upload with real-time progress",
-      "workflow_heading": "Upload Files"
-    },
-    {
-      "title": "File Browser",
-      "route": "/files",
-      "doc": "docs/features/file-browser.md",
-      "summary": "list, preview, download, delete files",
-      "workflow_heading": "Browse and Manage Files"
-    },
-    {
-      "title": "Dashboard",
-      "route": "/",
-      "doc": "docs/features/dashboard.md",
-      "summary": "stats cards, upload chart, recent uploads",
-      "workflow_heading": "View Dashboard"
-    },
-    {
-      "title": "Metadata Extraction",
-      "route": null,
-      "doc": "docs/features/metadata-extraction.md",
-      "summary": "image dimensions, EXIF, PDF info, checksums"
-    },
-    {
-      "title": "Settings",
-      "route": "/settings",
-      "doc": "docs/features/settings.md",
-      "summary": "theme plus labelled demo preference fields",
-      "workflow_heading": "Change Preferences"
-    }
+    { "title": "Dataset Library", "route": "/", "doc": "docs/features/dataset-library.md", "summary": "captures, runs and releases under the sample's own prefix", "workflow_heading": "Find a Dataset" },
+    { "title": "Capture Staging", "route": null, "doc": "docs/features/capture-staging.md", "summary": "stage robot captures from B2 and verify their SHA-256" },
+    { "title": "Edge Controls", "route": null, "doc": "docs/features/edge-controls.md", "summary": "Canny edge control videos stored with each run" },
+    { "title": "Guarded Generation", "route": "/runs/new", "doc": "docs/features/generation.md", "summary": "fixed-seed Cosmos-Transfer2.5-2B variations with all guardrails on", "workflow_heading": "Start a Run" },
+    { "title": "Lineage Manifest", "route": "/run", "doc": "docs/features/lineage-manifest.md", "summary": "per-clip source, checksum, prompt, controls, model, revision, license, seed and synthetic label", "workflow_heading": "Inspect a Run" },
+    { "title": "Immutable Releases", "route": "/release", "doc": "docs/features/releases.md", "summary": "versioned release prefixes with a SHA-256 for every object", "workflow_heading": "Publish and Verify a Release" },
+    { "title": "Replay", "route": null, "doc": "docs/features/replay.md", "summary": "re-run one manifest entry with the same settings" },
+    { "title": "Bucket Explorer", "route": "/files", "doc": "docs/features/file-browser.md", "summary": "browse, preview and download every object in the bucket", "workflow_heading": "Browse the Bucket" },
+    { "title": "Metadata Extraction", "route": null, "doc": "docs/features/metadata-extraction.md", "summary": "image dimensions, EXIF, PDF info, checksums in the explorer" },
+    { "title": "Settings", "route": "/settings", "doc": "docs/features/settings.md", "summary": "theme and default dataset name", "workflow_heading": "Change Preferences" }
   ],
   "b2_surface": [
-    { "operation": "put_object", "why": "store an uploaded object" },
-    { "operation": "presigned PUT", "why": "the browser uploads bytes directly to B2, bypassing the Function payload cap" },
-    { "operation": "list_objects_v2", "why": "the shared full-bucket listing behind the file list and the stats cards" },
-    { "operation": "head_object", "why": "cheap per-key metadata, and the /health connectivity probe" },
-    { "operation": "get_object", "why": "re-read bytes to recompute rich metadata on demand" },
-    { "operation": "presigned GET", "why": "download and inline preview URLs" },
-    { "operation": "delete_object", "why": "remove an object" }
+    { "operation": "get_object", "why": "stage source clips, read run records and manifests, and re-read release objects to verify checksums" },
+    { "operation": "put_object", "why": "store captures, control videos, labeled clips, manifests, logs and each release's _SUCCESS.json" },
+    { "operation": "list_objects_v2", "why": "list captures, runs and release versions, and back the full-bucket explorer" },
+    { "operation": "head_object", "why": "read a capture's recorded checksum before download, and the /health probe" },
+    { "operation": "copy_object", "why": "copy a run's clips and controls into a new release prefix server-side" },
+    { "operation": "delete_object", "why": "delete an unpublished run" },
+    { "operation": "presigned GET", "why": "inline playback of source, control and generated clips, and explorer downloads" }
   ],
-  "b2_key_prefix": "uploads/",
+  "b2_key_prefix": "robot-data/",
   "stack": {
-    "web": "Next.js 16, React 19, Tailwind v4, shadcn/ui, TanStack Query, Recharts",
-    "api": "FastAPI, Python 3.12+, boto3, Pydantic v2, Pillow, pypdf",
+    "web": "Next.js 16, React 19, Tailwind v4, shadcn/ui, TanStack Query",
+    "api": "FastAPI, Python 3.12+, boto3, Pydantic v2, OpenCV, imageio-ffmpeg; NVIDIA Cosmos-Transfer2.5 and PyTorch in a pinned Python 3.10 venv on the GPU host",
     "storage": "Backblaze B2 (S3-compatible API)",
     "package_manager": "pnpm workspaces"
   },
-  "deployment_targets": ["vercel", "railway"],
+  "deployment_targets": [],
   "env_vars": [
-    { "name": "B2_APPLICATION_KEY_ID", "required": true, "secret": true, "note": "B2 application key ID (**keyID** in the B2 console)" },
-    { "name": "B2_APPLICATION_KEY", "required": true, "secret": true, "note": "B2 application key (**applicationKey**): shown once at creation" },
+    { "name": "B2_APPLICATION_KEY_ID", "required": true, "secret": true, "note": "B2 application key ID (**keyID** in the B2 console); use a key scoped to the test bucket" },
+    { "name": "B2_APPLICATION_KEY", "required": true, "secret": true, "note": "B2 application key (**applicationKey**), shown once at creation" },
     { "name": "B2_BUCKET_NAME", "required": true, "secret": false, "note": "bucket unique name (**Bucket Unique Name** in the B2 console)" },
     { "name": "B2_REGION", "required": true, "secret": false, "note": "the region inside the bucket's **Endpoint** (`s3.<region>.backblazeb2.com`); the S3 endpoint is derived from it" },
-    { "name": "B2_PUBLIC_URL_BASE", "required": false, "secret": false, "note": "public object base URL, when the bucket is public" },
-    { "name": "NEXT_PUBLIC_API_URL", "required": false, "secret": false, "note": "separate-origin deploys only; Next.js inlines it at build time" }
+    { "name": "B2_PUBLIC_URL_BASE", "required": false, "secret": false, "note": "public object base URL, only when the bucket is public; playback uses presigned links" },
+    { "name": "DATA_PREFIX", "required": false, "secret": false, "note": "key prefix for captures, runs and releases (default `robot-data/`)" },
+    { "name": "GENERATOR", "required": false, "secret": false, "note": "`auto` (Cosmos when a CUDA GPU and `COSMOS_TRANSFER_DIR` are present, else stub), `cosmos` or `stub`" },
+    { "name": "COSMOS_TRANSFER_DIR", "required": false, "secret": false, "note": "checkout of cosmos-transfer2.5 at the pinned commit, created by `infra/gpu-vm/setup_cosmos.sh`" },
+    { "name": "COSMOS_PYTHON", "required": false, "secret": false, "note": "Python 3.10 interpreter of the Cosmos venv (default `$COSMOS_TRANSFER_DIR/.venv/bin/python`)" },
+    { "name": "HF_TOKEN", "required": false, "secret": true, "note": "Hugging Face read token from an account that accepted the gated NVIDIA model terms; needed once to download weights" },
+    { "name": "HF_HOME", "required": false, "secret": false, "note": "local cache for the pinned model snapshots" },
+    { "name": "STAGING_DIR", "required": false, "secret": false, "note": "local directory for staged clips and generation outputs (default `.local/staging`)" },
+    { "name": "NEXT_PUBLIC_API_URL", "required": false, "secret": false, "note": "API origin when the web app runs on a different host; Next.js inlines it at build time" }
   ],
-  "attribution_token": "b2ai-oss-start",
-  "repo": { "org": "backblaze-b2-samples", "name": "vibe-coding-starter-kit" },
-  "screenshots": [
-    {
-      "path": "docs/images/b2-starterkit-dashboard1.png",
-      "alt": "Dashboard view showing stat cards, upload activity chart, and recent uploads table",
-      "caption": "**Dashboard**: stats, upload activity, and recent uploads at a glance:"
-    },
-    {
-      "path": "docs/images/b2-starterkit-fileview2.png",
-      "alt": "File browser view showing a tree of files with hover actions",
-      "caption": "**File browser**: tree view with preview, download, and delete:"
-    }
-  ]
+  "attribution_token": "b2ai-cosmos-synthetic-data-releases",
+  "repo": { "org": "backblaze-b2-samples", "name": "cosmos-transfer-synthetic-robot-data" },
+  "screenshots": []
 }

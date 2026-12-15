@@ -1,248 +1,127 @@
-<!-- last_verified: 2026-12-14 -->
 <!-- gen:begin readme-header -->
-# Vibe Coding Starter Kit
+# Cosmos Transfer Synthetic Robot Data
 
-Stop wiring boilerplate and start building. A well-engineered full-stack foundation (dashboard, drag-and-drop upload and a file browser) with Backblaze B2 storage already wired in, so builders skip the boilerplate loop.
+Synthetic robot video you can trace back to the real capture it came from. Generate synthetic variations of real robot captures with NVIDIA Cosmos-Transfer2.5 on one GPU, with every guardrail enabled, and publish them to Backblaze B2 as immutable, checksummed dataset releases whose clips trace back to their source capture, control input and generation settings.
 
 Built for developers and AI coding agents: the scaffolding, the storage
 wiring and the agent-facing docs are already done, so you start on your
 app's own features instead of rebuilding the same shell. Storage is
-**[Backblaze B2](https://www.backblaze.com/sign-up/ai-cloud-storage?utm_source=github&utm_medium=referral&utm_campaign=ai_artifacts&utm_content=b2ai-oss-start)**, integrated through the S3-compatible API.
+**[Backblaze B2](https://www.backblaze.com/sign-up/ai-cloud-storage?utm_source=github&utm_medium=referral&utm_campaign=ai_artifacts&utm_content=b2ai-cosmos-synthetic-data-releases)**, integrated through the S3-compatible API.
 
 **What you get out of the box:**
-- Full-stack dashboard UI (Next.js 16, React 19, Tailwind v4, shadcn/ui, TanStack Query, Recharts)
-- File Upload: drag-and-drop upload with real-time progress
-- File Browser: list, preview, download, delete files
-- Dashboard: stats cards, upload chart, recent uploads
-- Metadata Extraction: image dimensions, EXIF, PDF info, checksums
-- Settings: theme plus labelled demo preference fields
-- Backend with a strict layered architecture and structural tests (FastAPI, Python 3.12+, boto3, Pydantic v2, Pillow, pypdf)
+- Full-stack dashboard UI (Next.js 16, React 19, Tailwind v4, shadcn/ui, TanStack Query)
+- Dataset Library: captures, runs and releases under the sample's own prefix
+- Capture Staging: stage robot captures from B2 and verify their SHA-256
+- Edge Controls: Canny edge control videos stored with each run
+- Guarded Generation: fixed-seed Cosmos-Transfer2.5-2B variations with all guardrails on
+- Lineage Manifest: per-clip source, checksum, prompt, controls, model, revision, license, seed and synthetic label
+- Immutable Releases: versioned release prefixes with a SHA-256 for every object
+- Replay: re-run one manifest entry with the same settings
+- Bucket Explorer: browse, preview and download every object in the bucket
+- Metadata Extraction: image dimensions, EXIF, PDF info, checksums in the explorer
+- Settings: theme and default dataset name
+- Backend with a strict layered architecture and structural tests (FastAPI, Python 3.12+, boto3, Pydantic v2, OpenCV, imageio-ffmpeg; NVIDIA Cosmos-Transfer2.5 and PyTorch in a pinned Python 3.10 venv on the GPU host)
 - Agent-optimized docs: your AI coding agent can read the repo and start contributing immediately
 <!-- gen:end readme-header -->
-
 <!-- gen:begin readme-screenshots -->
-## What it looks like
 
-**Dashboard**: stats, upload activity, and recent uploads at a glance:
-
-![Dashboard view showing stat cards, upload activity chart, and recent uploads table](docs/images/b2-starterkit-dashboard1.png)
-
-**File browser**: tree view with preview, download, and delete:
-
-![File browser view showing a tree of files with hover actions](docs/images/b2-starterkit-fileview2.png)
-
-> **Deploy your own in one click** → [Deploy to Vercel](#deploy)
 <!-- gen:end readme-screenshots -->
 
-## Quick Start
+## Results
 
-You need Node.js 20+, pnpm 10+, Python 3.12+, and a
-[Backblaze B2 account](https://www.backblaze.com/sign-up/ai-cloud-storage?utm_source=github&utm_medium=referral&utm_campaign=ai_artifacts&utm_content=b2ai-oss-start).
-Use macOS, Linux, or WSL2 for local development.
+Every clip in a release traces back to the real capture it came from:
 
-1. Clone the kit and install dependencies.
+```
+releases/<dataset>/v1/_SUCCESS.json     SHA-256 of every object in the release
+  -> manifest.jsonl entry               clip_id, run_output_key, seed, prompt, model revision
+    -> controls/<clip>.edge.mp4         the exact Canny control the model used (sha256)
+    -> capture/<robot>/<session>/...    source_key + source_sha256 + source_license
+```
 
-   ```bash
-   git clone https://github.com/backblaze-b2-samples/vibe-coding-starter-kit.git
-   cd vibe-coding-starter-kit
-   pnpm run setup
-   ```
+Each MP4 also carries `synthetic=true`, `ai_generated=true` and its `run_id`, `clip_id` and `seed` as container tags.
 
-   Setup creates `.env` and the API virtual environment if needed and
-   installs the locked dependencies. Use `pnpm run setup` so pnpm invokes the
-   repository script. You can rerun it with your existing `.env`.
+**GPU reference run** (measured before the build on the fixture clip below, all guardrails on, trial preset: guidance 3, 35 steps, seed 2025, edge threshold `medium`):
 
-2. Follow the [B2 setup guide](docs/setup-b2.md) to create a private bucket and
-   a bucket-scoped application key, then fill in the required values in `.env`.
+| Item | Result |
+|---|---|
+| Hardware | 1x NVIDIA A100 80 GB PCIe (`vcg-a100-12c-120g-80vram`), Ubuntu 22.04, driver 580.95.05 |
+| Code / model | cosmos-transfer2.5 `45c6f0f` (v1.5.4), Cosmos-Transfer2.5-2B `b67b64a` |
+| Input / output | 640x480, 30 fps, 121 frames, 4.03 s (input resolution kept) |
+| Peak GPU memory | 59,969 MiB of 81,920 MiB (`nvidia-smi`, 500 ms sampling) |
+| Generation time | 35 steps at about 14.7 s/step (about 8.6 min); 1,336 s wall time including the first model download and load |
 
-3. Start the web app and API.
+`pnpm test:live:gpu` repeats this measurement on your host and writes it to `.local/gpu-validation.json`.
 
-   ```bash
-   pnpm dev
-   ```
+## Why Backblaze B2
 
-   Open the web URL printed in the terminal, normally `http://localhost:3000`.
-   The API normally starts at `http://localhost:8000`, where `/health` reports
-   `"status":"healthy"` when it can reach B2. Allow the actual web origin in
-   the bucket's CORS settings as described in the setup guide, then upload a
-   small `.txt` file. The upload should complete and the file should appear
-   under **Files**. From there you can preview or download it.
+A synthetic dataset is only as trustworthy as its paper trail. B2 keeps the source captures, the control videos, the generated clips, the manifests and every release in one bucket, so the whole chain is a few `get_object` calls away and a release can be re-verified byte for byte at any time. Releases are server-side copies (`copy_object`), so publishing never re-uploads video, and B2's pricing keeps an ever-growing archive of runs and versions affordable.
 
-   A `degraded` health status means the API started but could not reach B2.
-   Check the bucket name, region, and key in `.env`. If health is `healthy`
-   and the browser upload fails, check the bucket's allowed origin against
-   the exact URL you opened, including its port.
+## Quick start
 
-4. Delete the test file from **Files** and press **Ctrl+C** in the terminal
-   to stop both processes. If you created a disposable bucket and key,
-   follow the setup guide to remove them and any retained file versions.
-
-### Start a new project
-
-**Option 1: GitHub Template (recommended)**
-
-Click the green **"Use this template"** button at the top of this repo, name your project, then:
+Needs Node 20+, pnpm 10+, Python 3.12 and a B2 bucket with an application key ([docs/setup-b2.md](docs/setup-b2.md)).
 
 ```bash
-git clone https://github.com/yourorg/my-cool-app.git
-cd my-cool-app
+git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
+cd cosmos-transfer-synthetic-robot-data
+pnpm run setup        # deps + API venv; creates the repo-root env file: add your B2 keys
+pnpm fixtures:fetch   # seeds the pinned fixture clip with its SHA-256
+pnpm dev              # http://localhost:3000
 ```
 
-**Option 2: Clone and reinitialize**
+Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01`, add a prompt and seed, and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm setup:cosmos`, about 10 minutes per clip on an A100).
 
-```bash
-git clone https://github.com/backblaze-b2-samples/vibe-coding-starter-kit.git my-cool-app
-cd my-cool-app
-rm -rf .git
-git init
-git add .
-git commit -m "Initial commit from vibe-coding-starter-kit"
-```
+Expected output: a run under `robot-data/synthetic/<run>/` with `controls/`, `clips/`, `manifest.jsonl` and `logs/`; after **Publish release**, `robot-data/releases/<dataset>/v1/` with `_SUCCESS.json`. To clean up, delete unpublished runs from their run page and remove the `robot-data/` prefix from the bucket.
 
-Either way you get a clean project with no upstream history: ready to push to your own repo and point your agent at it.
+## When to use it
 
-From your new project directory, run `pnpm run setup` and continue at step 2 above.
+Use it when a small set of real robot captures has to become a larger training set and every synthetic clip must stay auditable: which capture, which control, which prompt and seed, which exact model. It fits one GPU and one writer per bucket prefix. It does not train or fine-tune, schedule multi-GPU batches, use control types other than Canny edge, or run Isaac Sim; the guardrails cannot be disabled.
 
-## Why Backblaze B2?
+## FAQ
 
-B2 stores your application's files separately from the web and API processes.
-The backend uses the S3-compatible API through `boto3` to sign URLs, and the
-browser uploads file bytes directly to B2. This keeps uploads outside the
-API's request body and lets the app handle larger files on hosts with smaller
-request limits.
+**What does it need to run?** The stub path needs only a laptop and a B2 bucket. Real generation needs one NVIDIA GPU with driver 570.124.06 or newer and a Hugging Face token from an account that accepted the gated NVIDIA model terms.
 
-This pattern works for apps that accumulate files such as datasets, generated
-media, or model artifacts. The app can issue scoped upload and download URLs
-while keeping its B2 credentials on the server.
+**Does it run without a GPU?** Yes, with the stub generator; Cosmos-Transfer2.5 itself is CUDA-only upstream, so there is no CPU or Apple Silicon model path.
 
-## Building Your App
+**What does it store in B2, and how do I delete it?** Captures, runs and releases under `DATA_PREFIX` (default `robot-data/`). Runs delete from their page; releases are immutable by design, so remove a release prefix directly in the bucket if you must.
 
-When you adapt this kit for a new app, keep the shared scaffolding and only swap out what's app-specific:
+**Why did my run fail at "generating"?** Usually preflight: `COSMOS_SMOKE` is set, `COSMOS_TRANSFER_DIR` is not at the pinned commit, or a pinned snapshot is missing. The run page lists every reason; rerun `pnpm setup:cosmos`.
 
-- **Keep** the UI kit (`apps/web/src/components/ui/` + design tokens in `globals.css` + `/design`).
-- **Keep** the File Explorer (`/files`) and Upload (`/upload`) pages and their sidebar nav entries: they're the reusable B2-backed surface.
-- **Adapt** the Dashboard (`/`) to your use case: replace the default stats, chart, and recent uploads with metrics that reflect what your app actually does.
-
-Full contract and rationale: [AGENTS.md §2: Shared Scaffolding Contract](AGENTS.md#2-shared-scaffolding-contract).
-
-## Agent-First Architecture
-
-This repo is optimized for coding agents. Use the template, point your agent at it, and start building.
-
-The structure follows the principle that **repository knowledge is the system of record**. Anything an agent can't access in-context doesn't exist, so everything it needs to reason about the codebase is versioned, co-located, and discoverable from the repo itself.
-
-### How it works
-
-**[AGENTS.md](AGENTS.md) is the single source of truth for all coding agents.** Its bounded, agent-sized entry point gives agents the repository layout, architectural invariants, commands, conventions, and pointers to deeper docs. Agent-specific files (CLAUDE.md, GEMINI.md, Copilot instructions, etc.) are thin pointers back to AGENTS.md.
-
-**Architecture is enforced mechanically, not by convention.** Layering rules, import boundaries, backend application Python file-size limits, and SDK containment are verified by structural tests and lints that run on every change. When rules are enforceable by code, agents follow them reliably.
-
-**The knowledge base is structured for progressive disclosure:**
-
-```
-AGENTS.md              Single source of truth: layout, invariants, commands, conventions
-ARCHITECTURE.md        System layout, layering rules, data flows
-docs/
-  features/            Feature docs (inputs, outputs, flows, edge cases)
-  app-workflows.md     User journeys
-  dev-workflows.md     Engineering workflows, command index, releases
-  verification.md      What each gate checks, and failure recovery
-  frontend-conventions.md  Frontend conventions and data fetching
-  SECURITY.md          Security principles
-  RELIABILITY.md       Reliability expectations
-  exec-plans/          Execution plans and tech debt tracker
-```
-
-### Key design decisions
-
-| Principle | Implementation |
-|-----------|---------------|
-| Give agents a single source of truth | AGENTS.md: bounded layout, invariants, commands, conventions |
-| Enforce invariants mechanically | Structural tests + ruff + ESLint verify boundaries |
-| DRY documentation | Each fact lives in one place; no redundant files to drift |
-| Strict layered architecture | `types -> config -> repo -> service -> runtime`, enforced by tests |
-| Prefer boring, composable libraries | stdlib logging over frameworks, Pydantic over ad-hoc validation |
-| Contain external SDKs | `boto3` only in `repo/` layer: verified by structural test |
-| Keep files agent-sized | 300-line limit for backend app Python, enforced by test |
-| Docs updated with code | Same-PR requirement prevents documentation rot |
-| Structured observability | JSON logging, `/metrics` endpoint, request tracing |
-
-This approach draws from [OpenAI's experience building with Codex](https://openai.com/index/harness-engineering/): agents work best in environments with strict boundaries, predictable structure, and progressive context disclosure.
+**How do I use my own captures?** `pnpm data seed-capture --robot <robot> --session <session> --file clip.mp4 --source "<origin>" --license <license>`, then start a run from the UI.
 
 ## Core Features
 
 <!-- gen:begin readme-core-features -->
-- [File Upload](docs/features/file-upload.md): drag-and-drop upload with real-time progress
-- [File Browser](docs/features/file-browser.md): list, preview, download, delete files
-- [Dashboard](docs/features/dashboard.md): stats cards, upload chart, recent uploads
-- [Metadata Extraction](docs/features/metadata-extraction.md): image dimensions, EXIF, PDF info, checksums
-- [Settings](docs/features/settings.md): theme plus labelled demo preference fields
+- [Dataset Library](docs/features/dataset-library.md): captures, runs and releases under the sample's own prefix
+- [Capture Staging](docs/features/capture-staging.md): stage robot captures from B2 and verify their SHA-256
+- [Edge Controls](docs/features/edge-controls.md): Canny edge control videos stored with each run
+- [Guarded Generation](docs/features/generation.md): fixed-seed Cosmos-Transfer2.5-2B variations with all guardrails on
+- [Lineage Manifest](docs/features/lineage-manifest.md): per-clip source, checksum, prompt, controls, model, revision, license, seed and synthetic label
+- [Immutable Releases](docs/features/releases.md): versioned release prefixes with a SHA-256 for every object
+- [Replay](docs/features/replay.md): re-run one manifest entry with the same settings
+- [Bucket Explorer](docs/features/file-browser.md): browse, preview and download every object in the bucket
+- [Metadata Extraction](docs/features/metadata-extraction.md): image dimensions, EXIF, PDF info, checksums in the explorer
+- [Settings](docs/features/settings.md): theme and default dataset name
 <!-- gen:end readme-core-features -->
-- [Design System](docs/design-system.md): tokens, primitives, AI elements, the blaze generating loader, and inline `ErrorState` / `EmptyState` patterns. Live preview at `/design`.
-- Inline error handling: fetch failures surface *what's wrong* (API offline, 401, 5xx) and offer a Retry, instead of silently rendering empty state.
-- Single-source config: one `.env` at the repo root powers both API and web app, validated at startup so misconfig fails fast with a readable message.
-- Centralized data layer: every fetch goes through TanStack Query hooks in `apps/web/src/lib/queries.ts`; cache invalidation is one call after a mutation. The types, route registry and query keys underneath are generated from the API contract by `pnpm gen:api`, so the client cannot drift from the backend.
-- Structural tests: verify layering rules, import boundaries, SDK containment, and backend application Python file-size limits
-- Structured JSON logging: every request traced with `request_id` and timing
-- `/health` endpoint: B2 connectivity check
-- `/metrics` endpoint: Prometheus-format counters (request count, latency, uploads)
-- `/docs` + `/redoc`: auto-generated interactive API docs (toggle off in prod with `ENABLE_DOCS=false`)
-- Per-IP rate limiting and magic-byte upload validation: see [SECURITY.md](docs/SECURITY.md)
-
-## Tech Stack
-
-- TypeScript, Next.js 16, React 19, Tailwind v4, shadcn/ui, Recharts
-- TanStack Query: caching, dedup, retry, stale-while-revalidate for every fetch
-- Python 3.12+, FastAPI, boto3, Pydantic v2, Pillow, pypdf
-- Backblaze B2 (S3-compatible object storage)
-- pnpm workspaces (monorepo)
-
-## When to use it
-
-Use the kit when your application needs a dashboard and B2-backed file
-management. Keep the shared UI kit, Upload, and Files screens, and adapt the
-dashboard to your application's own metrics. The
-[shared scaffolding contract](AGENTS.md#2-shared-scaffolding-contract)
-covers what to preserve.
-
-Use a dedicated bucket for experiments. The file browser can list and delete
-objects accessible to the configured B2 key.
-
-The starter API has bucket-wide access and ships without authentication,
-user accounts, tenant isolation, or billing. Keep the local instance private.
-Before exposing an adapted app, add access controls and validate the security,
-capacity, and operations your users need.
-
-## Deploy
-
-See the [deployment guide](docs/deploy.md) for configuration and verification.
 
 <!-- gen:begin readme-deploy-button -->
-[![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fbackblaze-b2-samples%2Fvibe-coding-starter-kit&project-name=vibe-coding-starter-kit&repository-name=vibe-coding-starter-kit&demo-title=Vibe%20Coding%20Starter%20Kit&demo-description=A%20well-engineered%20full-stack%20foundation%20(dashboard%2C%20drag-and-drop%20upload%20and%20a%20file%20browser)%20with%20Backblaze%20B2%20storage%20already%20wired%20in%2C%20so%20builders%20skip%20the%20boilerplate%20loop.&demo-image=https%3A%2F%2Fraw.githubusercontent.com%2Fbackblaze-b2-samples%2Fvibe-coding-starter-kit%2Fmain%2Fdocs%2Fimages%2Fb2-starterkit-dashboard1.png&env=B2_APPLICATION_KEY_ID%2CB2_APPLICATION_KEY%2CB2_BUCKET_NAME%2CB2_REGION&envDescription=B2%20credentials%20and%20bucket&envLink=https%3A%2F%2Fgithub.com%2Fbackblaze-b2-samples%2Fvibe-coding-starter-kit%2Fblob%2Fmain%2Finfra%2Fvercel%2FREADME.md)
+_This app does not ship a one-click deploy button._
 <!-- gen:end readme-deploy-button -->
 
-## FAQ
+Full documentation: [docs/index.md](docs/index.md). Related samples: [wan-video-generation-archive](https://github.com/backblaze-b2-samples/wan-video-generation-archive) (generated video with prompts and seeds), [aistore-b2-cosmos-video-curation](https://github.com/backblaze-b2-samples/aistore-b2-cosmos-video-curation), [mujoco-rollout-dataset](https://github.com/backblaze-b2-samples/mujoco-rollout-dataset), [carla-sensor-data-lake](https://github.com/backblaze-b2-samples/carla-sensor-data-lake). Built from the B2 vibe-coding starter kit.
 
-**What if setup or startup fails?** Run `pnpm run doctor` to check the runtime
-versions, virtual environment, environment variables, and ports.
+## License
 
-**How do I explore the API?** Open `/docs` on the local API for Swagger UI or
-`/redoc` for the reference. The checked-in contract describes your local API.
+Code: [MIT](LICENSE). The repository license does not cover the model weights; the NVIDIA Open Model License applies and requires the guardrails to stay enabled. Every release manifest records `model_license` per clip.
 
-**How do I rebrand the kit?** Update the app configuration and sample manifest
-together. Follow the [adaptation guide](docs/dev-workflows.md#adapt-the-kit).
+| Component | Revision | License |
+|---|---|---|
+| cosmos-transfer2.5 code (v1.5.4) | `45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` | Apache-2.0 |
+| nvidia/Cosmos-Transfer2.5-2B (edge) | `b67b64abda3801a9aceddbff2bdb86126c06db74` | NVIDIA Open Model License |
+| nvidia/Cosmos-Predict2.5-2B (tokenizer) | `f176dc95b4a70f53ce01c4b302851595e7322b00` | NVIDIA Open Model License |
+| nvidia/Cosmos-Reason1-7B | `3210bec0495fdc7a8d3dbb8d58da5711eab4b423` | NVIDIA Open Model License |
+| nvidia/Cosmos-Guardrail1 | `d6d4bfa899a71454a700907664f3e88f503950cf` | NVIDIA Open Model License |
+| Qwen/Qwen3Guard-Gen-0.6B | `fada3b2f655b89601929198343c94cd2f64d93cc` | Apache-2.0 |
+| google/siglip-so400m-patch14-384 | `9fdffc58afc957d1a03a25b10dba0329ab15c2a3` | Apache-2.0 |
+| google/siglip2-so400m-patch16-naflex | `cc24074f717b612951c2dead130904ab9b65a81e` | Apache-2.0 |
 
-**How do I run the tests?** Run `pnpm verify` after setup. The suite runs
-without B2 credentials or a browser.
-
-## Contributing
-
-Start with [AGENTS.md](AGENTS.md). It's the map: everything else is discoverable from there.
-
-## Documentation and license
-
-[Documentation index](docs/index.md) · [MIT License](LICENSE)
-
-## Related projects
-
-**Claude Agent B2 Skill**: manage Backblaze B2 from your terminal using natural language (list/search, audits, stale or large file detection, security checks, safe cleanup). Repo: [claude-skill-b2-cloud-storage](https://github.com/backblaze-b2-samples/claude-skill-b2-cloud-storage).
+Fixture: `assets/robot_example/robot_input.mp4` from cosmos-transfer2.5 at the pinned commit (Apache-2.0), downloaded at run time and verified by SHA-256; no video is committed here. boto3, OpenCV, imageio-ffmpeg and the FFmpeg binary it bundles: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

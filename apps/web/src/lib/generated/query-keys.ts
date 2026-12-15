@@ -22,10 +22,16 @@
  */
 export const qk = {
   all: ["b2"] as const,
+  captures: (robot?: string, session?: string) => [...qk.all, "captures", robot, session] as const,
   files: (prefix?: string, limit?: number) => [...qk.all, "files", prefix ?? "", limit ?? 100] as const,
   detail: (key: string) => [...qk.all, "detail", key] as const,
   preview: (key: string) => [...qk.all, "preview", key] as const,
   stats: () => [...qk.all, "stats"] as const,
   uploadActivity: (days?: number) => [...qk.all, "stats", "activity", days ?? 7] as const,
   health: () => [...qk.all, "health"] as const,
+  model: () => [...qk.all, "model"] as const,
+  releases: (dataset?: string) => [...qk.all, "releases", "list", dataset] as const,
+  release: () => [...qk.all, "releases", "detail"] as const,
+  runs: () => [...qk.all, "runs", "list"] as const,
+  run: () => [...qk.all, "runs", "detail"] as const,
 };

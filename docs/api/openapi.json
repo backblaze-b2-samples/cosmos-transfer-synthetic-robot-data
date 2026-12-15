@@ -1,6 +1,206 @@
 {
   "components": {
     "schemas": {
+      "CaptureClip": {
+        "description": "A real robot capture stored under `<DATA_PREFIX>capture/`.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "robot": {
+            "title": "Robot",
+            "type": "string"
+          },
+          "session": {
+            "title": "Session",
+            "type": "string"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SHA-256 recorded in object metadata at seed time; null when missing (staging will refuse it).",
+            "title": "Sha256"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "key",
+          "robot",
+          "session",
+          "name",
+          "size_bytes",
+          "sha256",
+          "license",
+          "source"
+        ],
+        "title": "CaptureClip",
+        "type": "object"
+      },
+      "ChecksumMismatch": {
+        "properties": {
+          "actual": {
+            "title": "Actual",
+            "type": "string"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "expected",
+          "actual"
+        ],
+        "title": "ChecksumMismatch",
+        "type": "object"
+      },
+      "ControlRef": {
+        "description": "The control video the model was conditioned on.",
+        "properties": {
+          "control_weight": {
+            "title": "Control Weight",
+            "type": "number"
+          },
+          "edge_threshold_preset": {
+            "enum": [
+              "very_low",
+              "low",
+              "medium",
+              "high",
+              "very_high"
+            ],
+            "title": "Edge Threshold Preset",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "run_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original run key; set only in release manifests.",
+            "title": "Run Key"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "type": {
+            "const": "edge",
+            "default": "edge",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "sha256",
+          "control_weight",
+          "edge_threshold_preset"
+        ],
+        "title": "ControlRef",
+        "type": "object"
+      },
+      "CreateRunRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "robot": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Robot",
+            "type": "string"
+          },
+          "session": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Session",
+            "type": "string"
+          },
+          "source_keys": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Source Keys",
+            "type": "array"
+          },
+          "variations": {
+            "items": {
+              "$ref": "#/components/schemas/Variation"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Variations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "robot",
+          "session",
+          "source_keys",
+          "variations"
+        ],
+        "title": "CreateRunRequest",
+        "type": "object"
+      },
       "DailyUploadCount": {
         "description": "One day's upload count, for the dashboard activity chart.",
         "properties": {
@@ -37,6 +237,65 @@
           "key"
         ],
         "title": "DeleteFileResponse",
+        "type": "object"
+      },
+      "DeleteRunResponse": {
+        "properties": {
+          "deleted_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deleted Keys",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "deleted_keys"
+        ],
+        "title": "DeleteRunResponse",
+        "type": "object"
+      },
+      "EdgeControlPreset": {
+        "description": "Canny edge control settings, fixed for every run.",
+        "properties": {
+          "control_weight": {
+            "default": 1.0,
+            "title": "Control Weight",
+            "type": "number"
+          },
+          "preset_edge_threshold": {
+            "default": "medium",
+            "enum": [
+              "very_low",
+              "low",
+              "medium",
+              "high",
+              "very_high"
+            ],
+            "title": "Preset Edge Threshold",
+            "type": "string"
+          },
+          "t_lower": {
+            "description": "Canny lower threshold for the preset.",
+            "title": "T Lower",
+            "type": "integer"
+          },
+          "t_upper": {
+            "description": "Canny upper threshold for the preset.",
+            "title": "T Upper",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_lower",
+          "t_upper"
+        ],
+        "title": "EdgeControlPreset",
         "type": "object"
       },
       "FileMetadata": {
@@ -280,71 +539,6 @@
         "title": "FileMetadataDetail",
         "type": "object"
       },
-      "FileUploadResponse": {
-        "description": "The stored object as `POST /upload/verify` reports it back.",
-        "properties": {
-          "content_type": {
-            "title": "Content Type",
-            "type": "string"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          },
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "metadata": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FileMetadataDetail"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Rich metadata, when extraction succeeded for this type."
-          },
-          "size_bytes": {
-            "title": "Size Bytes",
-            "type": "integer"
-          },
-          "size_human": {
-            "title": "Size Human",
-            "type": "string"
-          },
-          "uploaded_at": {
-            "format": "date-time",
-            "title": "Uploaded At",
-            "type": "string"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Public object URL when the bucket is public, else null.",
-            "title": "Url"
-          }
-        },
-        "required": [
-          "key",
-          "filename",
-          "size_bytes",
-          "size_human",
-          "content_type",
-          "uploaded_at",
-          "url",
-          "metadata"
-        ],
-        "title": "FileUploadResponse",
-        "type": "object"
-      },
       "FileUrlResponse": {
         "description": "A short-lived presigned GET for downloading or previewing one object.",
         "properties": {
@@ -358,6 +552,59 @@
           "url"
         ],
         "title": "FileUrlResponse",
+        "type": "object"
+      },
+      "GenerationPreset": {
+        "description": "The trial generation settings every run uses (read-only in the UI).",
+        "properties": {
+          "default_negative_prompt": {
+            "title": "Default Negative Prompt",
+            "type": "string"
+          },
+          "default_seed": {
+            "default": 2025,
+            "title": "Default Seed",
+            "type": "integer"
+          },
+          "edge": {
+            "$ref": "#/components/schemas/EdgeControlPreset"
+          },
+          "guidance": {
+            "default": 3,
+            "title": "Guidance",
+            "type": "integer"
+          },
+          "keep_input_resolution": {
+            "default": true,
+            "title": "Keep Input Resolution",
+            "type": "boolean"
+          },
+          "num_conditional_frames": {
+            "default": 1,
+            "title": "Num Conditional Frames",
+            "type": "integer"
+          },
+          "num_steps": {
+            "default": 35,
+            "title": "Num Steps",
+            "type": "integer"
+          },
+          "num_video_frames_per_chunk": {
+            "default": 93,
+            "title": "Num Video Frames Per Chunk",
+            "type": "integer"
+          },
+          "resolution": {
+            "default": "720",
+            "title": "Resolution",
+            "type": "string"
+          }
+        },
+        "required": [
+          "default_negative_prompt",
+          "edge"
+        ],
+        "title": "GenerationPreset",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -394,15 +641,337 @@
         "title": "HealthStatus",
         "type": "object"
       },
-      "PresignUploadRequest": {
-        "description": "What the browser declares before uploading directly to B2.",
+      "ManifestEntry": {
+        "description": "Lineage for one generated clip: everything needed to trace it back.",
         "properties": {
-          "content_type": {
-            "title": "Content Type",
+          "clip_id": {
+            "title": "Clip Id",
             "type": "string"
           },
-          "filename": {
-            "title": "Filename",
+          "code_commit": {
+            "title": "Code Commit",
+            "type": "string"
+          },
+          "code_repo": {
+            "title": "Code Repo",
+            "type": "string"
+          },
+          "container_tags": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Labels read back from the MP4 container after tagging.",
+            "title": "Container Tags",
+            "type": "object"
+          },
+          "controls": {
+            "items": {
+              "$ref": "#/components/schemas/ControlRef"
+            },
+            "title": "Controls",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "number"
+          },
+          "generation_seconds": {
+            "title": "Generation Seconds",
+            "type": "number"
+          },
+          "generator": {
+            "title": "Generator",
+            "type": "string"
+          },
+          "guardrail": {
+            "enum": [
+              "passed",
+              "not-applicable-stub"
+            ],
+            "title": "Guardrail",
+            "type": "string"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "model_license": {
+            "title": "Model License",
+            "type": "string"
+          },
+          "model_revision": {
+            "title": "Model Revision",
+            "type": "string"
+          },
+          "negative_prompt": {
+            "title": "Negative Prompt",
+            "type": "string"
+          },
+          "num_frames": {
+            "title": "Num Frames",
+            "type": "integer"
+          },
+          "num_steps": {
+            "title": "Num Steps",
+            "type": "integer"
+          },
+          "output_key": {
+            "title": "Output Key",
+            "type": "string"
+          },
+          "output_sha256": {
+            "title": "Output Sha256",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "replay_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`<run_id>/<clip_id>` of the entry this one replays.",
+            "title": "Replay Of"
+          },
+          "resolution": {
+            "title": "Resolution",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_output_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original run key; set only in release manifests.",
+            "title": "Run Output Key"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source_key": {
+            "title": "Source Key",
+            "type": "string"
+          },
+          "source_license": {
+            "title": "Source License",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "synthetic_label": {
+            "const": "synthetic",
+            "default": "synthetic",
+            "title": "Synthetic Label",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clip_id",
+          "run_id",
+          "source_key",
+          "source_sha256",
+          "source_license",
+          "prompt",
+          "negative_prompt",
+          "seed",
+          "controls",
+          "generator",
+          "model",
+          "model_revision",
+          "code_repo",
+          "code_commit",
+          "model_license",
+          "guidance",
+          "num_steps",
+          "resolution",
+          "width",
+          "height",
+          "fps",
+          "num_frames",
+          "duration_s",
+          "output_key",
+          "output_sha256",
+          "size_bytes",
+          "guardrail",
+          "generation_seconds",
+          "created_at"
+        ],
+        "title": "ManifestEntry",
+        "type": "object"
+      },
+      "ModelInfo": {
+        "description": "Which generator this API process uses, and why.",
+        "properties": {
+          "code_commit": {
+            "title": "Code Commit",
+            "type": "string"
+          },
+          "code_repo": {
+            "title": "Code Repo",
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/PinnedComponent"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "cuda_available": {
+            "title": "Cuda Available",
+            "type": "boolean"
+          },
+          "generator": {
+            "enum": [
+              "cosmos",
+              "stub"
+            ],
+            "title": "Generator",
+            "type": "string"
+          },
+          "generator_reason": {
+            "title": "Generator Reason",
+            "type": "string"
+          },
+          "guardrails_enabled": {
+            "default": true,
+            "description": "Always true: no code path disables guardrails.",
+            "title": "Guardrails Enabled",
+            "type": "boolean"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GenerationPreset"
+          }
+        },
+        "required": [
+          "generator",
+          "generator_reason",
+          "code_repo",
+          "code_commit",
+          "components",
+          "guardrails_enabled",
+          "cuda_available",
+          "preset"
+        ],
+        "title": "ModelInfo",
+        "type": "object"
+      },
+      "PinnedComponent": {
+        "description": "One upstream artifact the generator depends on, at an exact revision.",
+        "properties": {
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repo": {
+            "description": "Hugging Face repo id or code repository URL.",
+            "title": "Repo",
+            "type": "string"
+          },
+          "revision": {
+            "description": "40-hex commit SHA the component is pinned to.",
+            "title": "Revision",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "repo",
+          "revision",
+          "license",
+          "role"
+        ],
+        "title": "PinnedComponent",
+        "type": "object"
+      },
+      "PublishReleaseRequest": {
+        "properties": {
+          "dataset": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+            "title": "Dataset",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "run_id"
+        ],
+        "title": "PublishReleaseRequest",
+        "type": "object"
+      },
+      "ReleaseObject": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
             "type": "string"
           },
           "size_bytes": {
@@ -411,54 +980,500 @@
           }
         },
         "required": [
-          "filename",
-          "content_type",
+          "key",
+          "sha256",
           "size_bytes"
         ],
-        "title": "PresignUploadRequest",
+        "title": "ReleaseObject",
         "type": "object"
       },
-      "PresignUploadResponse": {
-        "description": "A short-lived presigned PUT the browser uploads to, plus the exact\nheaders it must send. `Content-Length` and `content-type` are signed into\nthe URL, so B2 rejects a body of any other size or type.",
+      "ReleaseRecord": {
         "properties": {
-          "content_type": {
-            "title": "Content Type",
+          "dataset": {
+            "title": "Dataset",
             "type": "string"
           },
-          "expires_in": {
-            "title": "Expires In",
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ManifestEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "success": {
+            "$ref": "#/components/schemas/ReleaseSuccess"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset",
+          "version",
+          "prefix",
+          "success",
+          "entries"
+        ],
+        "title": "ReleaseRecord",
+        "type": "object"
+      },
+      "ReleaseSuccess": {
+        "description": "Content of `_SUCCESS.json`, written last; covers every other object.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "generator": {
+            "title": "Generator",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "model_revision": {
+            "title": "Model Revision",
+            "type": "string"
+          },
+          "object_count": {
+            "title": "Object Count",
             "type": "integer"
           },
-          "headers": {
-            "additionalProperties": {
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseObject"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset",
+          "version",
+          "run_id",
+          "created_at",
+          "generator",
+          "model",
+          "model_revision",
+          "object_count",
+          "objects"
+        ],
+        "title": "ReleaseSuccess",
+        "type": "object"
+      },
+      "ReleaseSummary": {
+        "properties": {
+          "complete": {
+            "description": "False when `_SUCCESS.json` is missing: the release never finished.",
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "object_count": {
+            "title": "Object Count",
+            "type": "integer"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dataset",
+          "version",
+          "prefix",
+          "run_id",
+          "object_count",
+          "created_at",
+          "complete"
+        ],
+        "title": "ReleaseSummary",
+        "type": "object"
+      },
+      "ReleaseVerification": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "mismatches": {
+            "items": {
+              "$ref": "#/components/schemas/ChecksumMismatch"
+            },
+            "title": "Mismatches",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
               "type": "string"
             },
-            "description": "Signed into the URL, so the browser must send them verbatim: B2 answers a mismatch with 403.",
-            "title": "Headers",
-            "type": "object"
+            "title": "Missing",
+            "type": "array"
           },
-          "key": {
-            "title": "Key",
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "unexpected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unexpected",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "checked",
+          "mismatches",
+          "missing",
+          "unexpected"
+        ],
+        "title": "ReleaseVerification",
+        "type": "object"
+      },
+      "ReplayComparison": {
+        "description": "How a replayed clip compares with the entry it replays.",
+        "properties": {
+          "mean_abs_pixel_diff": {
+            "description": "Mean absolute difference over all decoded pixels, 0 to 255.",
+            "title": "Mean Abs Pixel Diff",
+            "type": "number"
+          },
+          "original": {
+            "description": "`<run_id>/<clip_id>` of the original entry.",
+            "title": "Original",
             "type": "string"
           },
-          "method": {
-            "title": "Method",
+          "output_sha256_matches": {
+            "description": "True when the video streams are byte-identical (container tags excluded).",
+            "title": "Output Sha256 Matches",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "original",
+          "output_sha256_matches",
+          "mean_abs_pixel_diff"
+        ],
+        "title": "ReplayComparison",
+        "type": "object"
+      },
+      "RunRecord": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
             "type": "string"
           },
-          "url": {
-            "title": "Url",
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ManifestEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "generator": {
+            "title": "Generator",
+            "type": "string"
+          },
+          "log_key": {
+            "title": "Log Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GenerationPreset"
+          },
+          "released_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`<dataset>/v<N>` once the run is published.",
+            "title": "Released As"
+          },
+          "replay_comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replay_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Of"
+          },
+          "robot": {
+            "title": "Robot",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "session": {
+            "title": "Session",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceClip"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "staging",
+              "controls",
+              "generating",
+              "labeling",
+              "complete",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "variations": {
+            "items": {
+              "$ref": "#/components/schemas/Variation"
+            },
+            "title": "Variations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "name",
+          "status",
+          "generator",
+          "robot",
+          "session",
+          "sources",
+          "variations",
+          "preset",
+          "entries",
+          "error",
+          "log_key",
+          "replay_of",
+          "replay_comparison",
+          "released_as",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "RunRecord",
+        "type": "object"
+      },
+      "RunSummary": {
+        "properties": {
+          "clip_count": {
+            "title": "Clip Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "generator": {
+            "title": "Generator",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "released_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released As"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "staging",
+              "controls",
+              "generating",
+              "labeling",
+              "complete",
+              "failed"
+            ],
+            "title": "Status",
             "type": "string"
           }
         },
         "required": [
-          "key",
-          "url",
-          "method",
-          "content_type",
-          "headers",
-          "expires_in"
+          "run_id",
+          "name",
+          "status",
+          "generator",
+          "clip_count",
+          "created_at",
+          "finished_at",
+          "released_as"
         ],
-        "title": "PresignUploadResponse",
+        "title": "RunSummary",
+        "type": "object"
+      },
+      "SourceClip": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "SourceClip",
         "type": "object"
       },
       "UploadStats": {
@@ -535,29 +1550,121 @@
         "title": "ValidationError",
         "type": "object"
       },
-      "VerifyUploadRequest": {
-        "description": "Sent after the direct PUT so the API can inspect the stored object.",
+      "Variation": {
+        "description": "One prompt and seed applied to every selected source clip.",
         "properties": {
-          "key": {
-            "title": "Key",
+          "negative_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to use the upstream default negative prompt.",
+            "title": "Negative Prompt"
+          },
+          "prompt": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Prompt",
             "type": "string"
+          },
+          "seed": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
           }
         },
         "required": [
-          "key"
+          "prompt",
+          "seed"
         ],
-        "title": "VerifyUploadRequest",
+        "title": "Variation",
         "type": "object"
       }
     }
   },
   "info": {
-    "description": "Local API for the Vibe Coding Starter Kit template, providing file upload and management backed by Backblaze B2. This contract documents the template's local API, not a hosted public endpoint.",
-    "title": "Vibe Coding Starter Kit API",
+    "description": "Local API for Cosmos Transfer Synthetic Robot Data: stage robot captures from Backblaze B2, generate guarded synthetic variations with Cosmos-Transfer2.5, and publish immutable, checksummed dataset releases. This contract documents the sample's local API, not a hosted public endpoint.",
+    "title": "Cosmos Transfer Synthetic Robot Data API",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/captures": {
+      "get": {
+        "description": "Capture clips under `<DATA_PREFIX>capture/`, with their recorded checksum and license.",
+        "operationId": "get_captures_captures_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "robot",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Robot"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaptureClip"
+                  },
+                  "title": "Response Get Captures Captures Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Captures",
+        "tags": [
+          "captures"
+        ]
+      }
+    },
     "/files": {
       "get": {
         "operationId": "list_files_endpoint_files_get",
@@ -1102,68 +2209,59 @@
         ]
       }
     },
-    "/upload/presign": {
-      "post": {
-        "description": "Validate a declared upload and hand back a presigned PUT.\n\nThe browser uploads the bytes straight to B2 with the returned URL, so they\nnever traverse this Function: that is what lifts Vercel's ~4.5 MB payload\nceiling. Size and content-type are signed into the URL (see the service).",
-        "operationId": "presign_upload_upload_presign_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PresignUploadRequest"
-              }
-            }
-          },
-          "required": true
-        },
+    "/model": {
+      "get": {
+        "description": "The active generator (cosmos or stub), why it was chosen, and every pin.",
+        "operationId": "get_model_model_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PresignUploadResponse"
+                  "$ref": "#/components/schemas/ModelInfo"
                 }
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
-        "summary": "Presign Upload",
+        "summary": "Get Model",
         "tags": [
-          "upload"
+          "model"
         ]
       }
     },
-    "/upload/verify": {
-      "post": {
-        "description": "Confirm an object just uploaded directly to B2 is valid and visible.",
-        "operationId": "verify_upload_route_upload_verify_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyUploadRequest"
-              }
+    "/releases": {
+      "get": {
+        "operationId": "list_releases_releases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dataset"
             }
-          },
-          "required": true
-        },
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileUploadResponse"
+                  "items": {
+                    "$ref": "#/components/schemas/ReleaseSummary"
+                  },
+                  "title": "Response List Releases Releases Get",
+                  "type": "array"
                 }
               }
             },
@@ -1180,9 +2278,352 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Verify Upload Route",
+        "summary": "List Releases",
         "tags": [
-          "upload"
+          "releases"
+        ]
+      },
+      "post": {
+        "description": "Publish a complete run as the next immutable version of a dataset.",
+        "operationId": "publish_release_releases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishReleaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Release",
+        "tags": [
+          "releases"
+        ]
+      }
+    },
+    "/releases/{dataset}/v{version}": {
+      "get": {
+        "operationId": "get_release_releases__dataset__v_version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Release",
+        "tags": [
+          "releases"
+        ]
+      }
+    },
+    "/releases/{dataset}/v{version}/verify": {
+      "post": {
+        "description": "Re-read every object in the release and compare it with `_SUCCESS.json`.",
+        "operationId": "verify_release_releases__dataset__v_version__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseVerification"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Release",
+        "tags": [
+          "releases"
+        ]
+      }
+    },
+    "/runs": {
+      "get": {
+        "operationId": "list_runs_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummary"
+                  },
+                  "title": "Response List Runs Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "runs"
+        ]
+      },
+      "post": {
+        "description": "Queue a run: every source clip times every variation, one GPU job at a time.",
+        "operationId": "create_run_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/runs/{run_id}": {
+      "delete": {
+        "description": "Delete an unpublished, finished run (409 while it runs or once published).",
+        "operationId": "delete_run_runs__run_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Run",
+        "tags": [
+          "runs"
+        ]
+      },
+      "get": {
+        "operationId": "get_run_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/runs/{run_id}/entries/{clip_id}/replay": {
+      "post": {
+        "description": "Re-run one manifest entry with the same source, control, prompts, seed and preset.",
+        "operationId": "replay_entry_runs__run_id__entries__clip_id__replay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "title": "Clip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replay Entry",
+        "tags": [
+          "runs"
         ]
       }
     }

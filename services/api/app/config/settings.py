@@ -38,11 +38,11 @@ class Settings(BaseSettings):
     # app-config.ts, so this is the backend's declaration of the same slug:
     # keep it equal to the package name, and derive identifiers from it rather
     # than writing a second name a rename sweep has to know about.
-    app_slug: str = "vibe-coding-starter-kit"
+    app_slug: str = "cosmos-transfer-synthetic-robot-data"
 
     api_port: int = 8000
     # Interactive API docs (/docs, /redoc, /openapi.json). On by default for
-    # local dev and starter-kit exploration; set false to hide the full API
+    # local dev; set false to hide the full API
     # surface in production.
     enable_docs: bool = True
     # Explicit allowlist by default: covers Next on :3000 and the
@@ -55,12 +55,29 @@ class Settings(BaseSettings):
     # listing each one. NEVER ship this to production.
     api_cors_origin_regex: str = ""
 
-    # Upload limits
+    # Ceiling for the explorer's on-demand detailed metadata, which buffers
+    # the whole object in memory.
     max_file_size: int = 100 * 1024 * 1024  # 100MB
-    # TTL for the presigned PUT the browser uploads directly to B2 with. Long
-    # enough for a big file on a slow link, short enough that a leaked URL is a
-    # narrow, single-key, single-size window.
-    presign_upload_expiry_seconds: int = 900  # 15 minutes
+
+    # --- Synthetic robot data pipeline ---
+    # Key prefix for captures, runs and releases (DATA_PREFIX). Everything the
+    # pipeline writes lives under it; the explorer still sees the whole bucket.
+    data_prefix: str = "robot-data/"
+    # GENERATOR: "auto" (Cosmos when a CUDA GPU and COSMOS_TRANSFER_DIR are
+    # present, else stub), "cosmos" or "stub".
+    generator: str = "auto"
+    # Checkout of nvidia-cosmos/cosmos-transfer2.5 at the pinned commit, and the
+    # Python 3.10 interpreter of its venv (default <dir>/.venv/bin/python).
+    cosmos_transfer_dir: str = ""
+    cosmos_python: str = ""
+    # Hugging Face cache holding the pinned snapshots. Empty means the
+    # huggingface_hub default (~/.cache/huggingface).
+    hf_home: str = ""
+    # Local working directory for staged clips, controls and generated outputs.
+    # Relative paths resolve against the repo root.
+    staging_dir: str = ".local/staging"
+    # Seconds a single Cosmos subprocess may run before it is killed.
+    cosmos_timeout_seconds: int = 4 * 60 * 60
 
     # Optional confinement for key-addressed reads/deletes. Empty by default so
     # the by-key routes accept any key shape (they deliberately support nested

@@ -374,6 +374,34 @@ by `scripts/dev.sh`.
 so no gate in `pnpm verify` typechecks them; type errors there only surface
 when `pnpm test:e2e` runs.
 
+## Pipeline live tests
+
+Two opt-in tests exercise the real pipeline. Neither is part of `pnpm verify`
+or CI.
+
+- **`pnpm test:live`** (`services/api/live_tests/test_pipeline_stub_e2e.py`,
+  marker `live`): needs B2 credentials for a test bucket. With the stub
+  generator, under a unique `selftest-<id>` robot and dataset, it seeds two
+  `testsrc2` clips and checks staging (and its refusals for a corrupted copy and
+  missing `sha256` metadata), runs two variations, checks controls, lineage and
+  MP4 labels, publishes `v1` and `v2`, refuses an existing prefix, verifies a
+  release and detects a tampered copy, replays an entry, and checks the user
+  agent, endpoint and `B2_*` names. Cleanup deletes only that test's capture,
+  run and dataset prefixes. Runs in about a minute on a laptop.
+- **`pnpm test:live:gpu`** (`services/api/live_tests/test_cosmos_gpu.py`,
+  markers `live` and `gpu`): skips cleanly unless a CUDA GPU is visible and
+  `COSMOS_TRANSFER_DIR` is set. On a host prepared with `pnpm setup:cosmos`
+  ([infra/gpu-vm/README.md](../infra/gpu-vm/README.md)) it seeds the pinned
+  fixture clip, generates one clip at the trial preset with every guardrail on,
+  asserts the guardrail pass lines, labels, a complete manifest entry and a
+  publishable run, and writes peak GPU memory (`nvidia-smi`, 500 ms sampling),
+  resolution, duration and generation seconds to `.local/gpu-validation.json`.
+  The run is kept in B2 as evidence.
+
+Unit tests cover the same rules without a GPU or B2: an in-memory object store
+(`services/api/tests/fakes.py`) and a fake upstream CLI
+(`tests/test_cosmos_generator.py`) stand in for the external boundaries.
+
 ## When to run
 - After behavior change: run relevant subset
 - Before PR: run `pnpm verify`

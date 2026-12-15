@@ -1,7 +1,7 @@
 <!-- last_verified: 2026-12-14 -->
 # Documentation
 
-To run the kit locally, see the [quick start](../README.md#quick-start).
+To run the sample locally, see the [quick start](../README.md#quick-start). To run real generation on a GPU host, see [infra/gpu-vm/README.md](../infra/gpu-vm/README.md).
 
 <!-- gen:begin doc-map -->
 | Doc | Purpose |
@@ -10,7 +10,7 @@ To run the kit locally, see the [quick start](../README.md#quick-start).
 | [ARCHITECTURE.md](../ARCHITECTURE.md) | Stack, layering, and data flows |
 | [B2 setup](setup-b2.md) | Bucket, credentials, and browser upload setup |
 | [Deployment](deploy.md) | Supported platforms and delivery contracts |
-| [Feature docs](features/) | File Upload, File Browser, Dashboard, Metadata Extraction, Settings |
+| [Feature docs](features/) | Dataset Library, Capture Staging, Edge Controls, Guarded Generation, Lineage Manifest, Immutable Releases, Replay, Bucket Explorer, Metadata Extraction, Settings |
 | [Design system](design-system.md) | Tokens, primitives, loader, and error and empty states |
 | [App workflows](app-workflows.md) | User journeys |
 | [Developer commands](dev-workflows.md#commands) | Command index, engineering workflows, and releases |
@@ -24,9 +24,9 @@ To run the kit locally, see the [quick start](../README.md#quick-start).
 
 ## Maintenance and support
 
-Backblaze maintains this open-source template to help developers get started
+Backblaze maintains this open-source sample to help developers get started
 with B2. Report repository defects and feature requests through
-[GitHub Issues](https://github.com/backblaze-b2-samples/vibe-coding-starter-kit/issues).
+[GitHub Issues](https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data/issues).
 For B2 account, billing, service, or API help, contact
 [Backblaze Support](https://www.backblaze.com/help). The repository software
 carries no SLA. B2 service and support commitments follow the applicable

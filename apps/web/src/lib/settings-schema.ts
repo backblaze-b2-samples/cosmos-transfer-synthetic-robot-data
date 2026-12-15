@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SLUG_RE } from "@/lib/run-status";
 import { THEME_OPTIONS } from "@/lib/theme-preference";
 
 /**
@@ -9,22 +10,13 @@ import { THEME_OPTIONS } from "@/lib/theme-preference";
  * unit-tested without rendering the form. See `docs/features/settings.md`.
  */
 export const settingsSchema = z.object({
-  displayName: z
-    .string()
-    .min(2, "Display name must be at least 2 characters")
-    .max(50),
-  bio: z.string().max(160, "Bio must be 160 characters or fewer").optional(),
   theme: z.enum(THEME_OPTIONS),
-  defaultView: z.enum(["tree", "list", "grid"]),
-  emailOnUpload: z.boolean(),
-  warnNearQuota: z.boolean(),
-  quotaThreshold: z
+  defaultDataset: z
     .string()
-    .regex(/^\d+$/, "Must be a number")
-    .refine((v) => {
-      const n = Number(v);
-      return n >= 50 && n <= 95;
-    }, "Must be between 50 and 95"),
+    .refine(
+      (v) => v === "" || SLUG_RE.test(v),
+      "Use lowercase letters, digits and hyphens (max 63 characters)",
+    ),
 });
 
 export type SettingsValues = z.infer<typeof settingsSchema>;

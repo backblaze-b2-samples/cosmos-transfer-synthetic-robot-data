@@ -60,12 +60,18 @@ them in a config file, commit, issue, PR, terminal transcript, or screenshot.
 <!-- gen:begin railway-variables -->
 | Service | Variable names | Classification | Notes |
 | --- | --- | --- | --- |
-| API | `B2_APPLICATION_KEY_ID`, `B2_APPLICATION_KEY` | **Secret** | Restrict the B2 key to the intended bucket and least privilege. |
+| API | `B2_APPLICATION_KEY_ID`, `B2_APPLICATION_KEY`, `HF_TOKEN` | **Secret** | Restrict the B2 key to the intended bucket and least privilege. |
 | API | `B2_BUCKET_NAME` | Non-secret configuration | bucket unique name (**Bucket Unique Name** in the B2 console). |
 | API | `B2_REGION` | Non-secret configuration | the region inside the bucket's **Endpoint** (`s3.<region>.backblazeb2.com`); the S3 endpoint is derived from it. |
-| API | `B2_PUBLIC_URL_BASE` | Non-secret configuration | public object base URL, when the bucket is public. |
-| Web | `NEXT_PUBLIC_API_URL` | Public build-time configuration | separate-origin deploys only; Next.js inlines it at build time. |
-| API | `ENABLE_DOCS`, `ALLOWED_KEY_PREFIX` | Non-secret configuration | Set `ENABLE_DOCS=false` in production. `ALLOWED_KEY_PREFIX=uploads/` confines key operations when the bucket is shared. |
+| API | `B2_PUBLIC_URL_BASE` | Non-secret configuration | public object base URL, only when the bucket is public; playback uses presigned links. |
+| API | `DATA_PREFIX` | Non-secret configuration | key prefix for captures, runs and releases (default `robot-data/`). |
+| API | `GENERATOR` | Non-secret configuration | `auto` (Cosmos when a CUDA GPU and `COSMOS_TRANSFER_DIR` are present, else stub), `cosmos` or `stub`. |
+| API | `COSMOS_TRANSFER_DIR` | Non-secret configuration | checkout of cosmos-transfer2.5 at the pinned commit, created by `infra/gpu-vm/setup_cosmos.sh`. |
+| API | `COSMOS_PYTHON` | Non-secret configuration | Python 3.10 interpreter of the Cosmos venv (default `$COSMOS_TRANSFER_DIR/.venv/bin/python`). |
+| API | `HF_HOME` | Non-secret configuration | local cache for the pinned model snapshots. |
+| API | `STAGING_DIR` | Non-secret configuration | local directory for staged clips and generation outputs (default `.local/staging`). |
+| Web | `NEXT_PUBLIC_API_URL` | Public build-time configuration | API origin when the web app runs on a different host; Next.js inlines it at build time. |
+| API | `ENABLE_DOCS`, `ALLOWED_KEY_PREFIX` | Non-secret configuration | Set `ENABLE_DOCS=false` in production. `ALLOWED_KEY_PREFIX=robot-data/` confines key operations when the bucket is shared. |
 | API | `API_CORS_ORIGINS`, `API_CORS_ORIGIN_REGEX` | Non-secret service configuration | Set the exact web origin per environment; never a broad production origin to cover rotating previews. |
 | API | rate and size settings | Non-secret service configuration | `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_WRITE_PER_MINUTE`, `MAX_FILE_SIZE`. |
 <!-- gen:end railway-variables -->

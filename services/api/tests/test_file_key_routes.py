@@ -18,7 +18,7 @@ VALID_KEYS = [
 INVALID_KEYS = [
     "",
     "../secret.txt",
-    "uploads/%2e%2e/secret.txt",
+    "robot-data/%2e%2e/secret.txt",
 ]
 
 

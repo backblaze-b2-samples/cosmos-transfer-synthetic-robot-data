@@ -80,11 +80,11 @@ export function DesignPatterns() {
           <CardContent className="p-5">
             <EmptyState
               icon={Inbox}
-              title="No uploads yet"
-              description="Drop files in the Upload page to see them here."
+              title="No runs yet"
+              description="Start a run to generate synthetic variations of a capture."
               action={
                 <Button size="sm" variant="outline">
-                  Go to Upload
+                  New run
                 </Button>
               }
             />
