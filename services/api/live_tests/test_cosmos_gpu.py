@@ -38,20 +38,20 @@ class GpuMemorySampler(threading.Thread):
     def __init__(self):
         super().__init__(daemon=True)
         self.peak, self.total, self.name = 0, 0, ""
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
 
     def run(self):
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             out = subprocess.run(
                 ["nvidia-smi", "--query-gpu=memory.used,memory.total,name",
                  "--format=csv,noheader,nounits"], capture_output=True, text=True, check=False)
             if out.returncode == 0 and out.stdout.strip():
                 used, total, name = [p.strip() for p in out.stdout.splitlines()[0].split(",", 2)]
                 self.peak, self.total, self.name = max(self.peak, int(used)), int(total), name
-            self._stop.wait(0.5)
+            self._stop_event.wait(0.5)
 
     def stop(self):
-        self._stop.set()
+        self._stop_event.set()
         self.join(timeout=5)
 
 
