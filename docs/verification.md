@@ -182,15 +182,11 @@ only current server-only operation; add future backend-only routes to that test
 deliberately rather than letting them pass unnoticed.
 
 `pnpm verify` catches the same drift without a separate command: `pnpm test:api`
-includes the OpenAPI freshness test, and `pnpm test:web` includes the frontend
-route-contract test. This is intentionally a lightweight hand-written workflow;
-do not add full OpenAPI codegen until this first contract check proves
-insufficient.
-
-Scope: the check covers **routes** (path + verb), not payloads. Response and
-request *shapes* (and the hand-written mirrors of the Pydantic models in
-`packages/shared/src/types.ts`) are still synced by hand and unverified. See
-the tech-debt tracker.
+includes the OpenAPI freshness test, `pnpm test:web` includes the frontend
+route-contract test, and `pnpm gen:check` fails when the generated shared types
+(`packages/shared/src/generated/`), route registry or query keys are stale
+against the artifact. Request and response shapes are therefore checked too:
+regenerate them with `pnpm gen:api` after `pnpm contract:export`.
 
 ## Python dependency updates
 

@@ -30,6 +30,8 @@ import {
   newRunDefaults,
   newRunSchema,
   newVariation,
+  PROMPT_PLACEHOLDER,
+  seedPlaceholder,
   selectionChange,
   toCreateRunRequest,
   type NewRunValues,
@@ -41,7 +43,7 @@ export function NewRunForm({ template, defaultSeed }: { template?: RunRecord; de
   const createRun = useCreateRun();
   const { data: model } = useModelInfo();
   const { data: captures = [] } = useCaptures();
-  const form = useForm<NewRunValues>({ resolver: zodResolver(newRunSchema), defaultValues: newRunDefaults(defaultSeed) });
+  const form = useForm<NewRunValues>({ resolver: zodResolver(newRunSchema), defaultValues: newRunDefaults() });
   const variations = useFieldArray({ control: form.control, name: "variations" });
   const prefilled = useRef(false);
   const applySelection = (field: "robot" | "session", value: string) => {
@@ -133,7 +135,7 @@ export function NewRunForm({ template, defaultSeed }: { template?: RunRecord; de
               <FormItem>
                 <FormLabel>Source clips</FormLabel>
                 <FormDescription>
-                  1 to 8 clips. Start with one clip and one variation: about 20 minutes on one A100 for a 4 s 640x480 clip; longer or larger clips take longer.
+                  1 to 8 clips. Start with one clip and one variation: about 20 minutes on one A100 for a 4 s 640x480 clip, mostly one-time model and guardrail load; denoising was about 8.6 minutes per clip, so extra clips in the same run cost far less.
                 </FormDescription>
                 <div className="space-y-2">
                   {clips.length === 0 && (
@@ -178,7 +180,7 @@ export function NewRunForm({ template, defaultSeed }: { template?: RunRecord; de
                   <FormItem>
                     <FormLabel>Prompt</FormLabel>
                     <FormControl>
-                      <Textarea rows={3} placeholder="Describe the scene to generate" {...field} />
+                      <Textarea rows={3} placeholder={PROMPT_PLACEHOLDER} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -193,7 +195,7 @@ export function NewRunForm({ template, defaultSeed }: { template?: RunRecord; de
                 <FormField control={form.control} name={`variations.${index}.seed`} render={({ field }) => (
                   <FormItem>
                     <FormLabel>Seed</FormLabel>
-                    <FormControl><Input inputMode="numeric" className="w-40 font-mono" {...field} /></FormControl>
+                    <FormControl><Input inputMode="numeric" className="w-40 font-mono" placeholder={seedPlaceholder(defaultSeed)} {...field} /></FormControl>
                     <FormDescription>A whole number from 0 to 2147483647. Fixed seeds make every clip reproducible from its manifest entry.</FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -201,7 +203,7 @@ export function NewRunForm({ template, defaultSeed }: { template?: RunRecord; de
               </div>
             ))}
             {variations.fields.length < 4 && (
-              <Button type="button" variant="outline" size="sm" onClick={() => variations.append(newVariation(defaultSeed))}>
+              <Button type="button" variant="outline" size="sm" onClick={() => variations.append(newVariation())}>
                 <Plus className="h-3.5 w-3.5" aria-hidden /> Add variation
               </Button>
             )}

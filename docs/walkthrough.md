@@ -55,7 +55,7 @@ Open "Dataset library", then the "Captures" tab, to see what a run can read.
 
 ## 4. Start a run
 
-A run turns the capture into synthetic variations. Click "New run", choose the robot `fixture-arms` and the session `fabric-01`, and tick the clip under "Source clips". Keep the pre-filled "Prompt" and "Seed" (one variation) and read the fixed preset card: edge control, guidance, steps and the generator in use. Click "Start run".
+A run turns the capture into synthetic variations. Click "New run", choose the robot `fixture-arms` and the session `fabric-01`, and tick the clip under "Source clips". Type a "Prompt" and a "Seed" for the one variation (the placeholders show an example: the fabric-folding prompt and seed `2025`) and read the fixed preset card: edge control, guidance, steps and the generator in use. Click "Start run".
 
 On the stub the form shows "Stub generator active" and the run completes in seconds. With a GPU the card states that all guardrails are on, and the run takes much longer (see [Limits](../README.md#limits)).
 

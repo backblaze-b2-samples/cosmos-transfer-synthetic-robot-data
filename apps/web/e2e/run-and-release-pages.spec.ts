@@ -217,6 +217,8 @@ test("New run keeps Start run reachable without scrolling", async ({ page }) => 
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockApi(page, run());
   await page.goto("/runs/new");
-  await expect(page.getByLabel("Seed")).toHaveValue("2025");
+  await expect(page.getByLabel("Seed")).toHaveValue("");
+  await expect(page.getByLabel("Seed")).toHaveAttribute("placeholder", "2025");
+  await expect(page.getByLabel("Prompt", { exact: true })).toHaveValue("");
   await expect(page.getByRole("button", { name: "Start run" })).toBeInViewport();
 });

@@ -13,11 +13,14 @@ fi
 
 export API_PORT
 export NEXT_PUBLIC_API_URL="http://localhost:$API_PORT"
-# Dev-only: accept any port on localhost, 127.0.0.1 and private-network
-# addresses (the Network URL next dev prints), so the page works whichever
-# address it was opened at. Matches allowedDevOrigins in apps/web/next.config.ts.
-# Never set in prod.
-export API_CORS_ORIGIN_REGEX='^http://(localhost|127\.0\.0\.1|10(\.[0-9]{1,3}){3}|192\.168(\.[0-9]{1,3}){2}|172\.(1[6-9]|2[0-9]|3[01])(\.[0-9]{1,3}){2}):[0-9]+$'
+# Dev-only network policy (never set in prod): web bound to 127.0.0.1 and API
+# CORS limited to localhost/127.0.0.1 unless DEV_ALLOW_PRIVATE_NETWORK=1 opts in
+# to private-network origins. Exports WEB_HOST, API_CORS_ORIGIN_REGEX and
+# DEV_ALLOW_PRIVATE_NETWORK (read by apps/web/next.config.ts).
+eval "$(node "$HERE/dev-network.mjs")"
+if [ "$DEV_ALLOW_PRIVATE_NETWORK" = "1" ]; then
+  printf '\nDEV_ALLOW_PRIVATE_NETWORK=1: dev servers accept private-network origins\n\n'
+fi
 
 exec pnpm exec concurrently \
   --kill-others-on-fail \

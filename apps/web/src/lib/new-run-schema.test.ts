@@ -5,6 +5,9 @@ import {
   fromRun,
   newRunDefaults,
   newRunSchema,
+  newVariation,
+  PROMPT_PLACEHOLDER,
+  seedPlaceholder,
   selectionChange,
   toCreateRunRequest,
   type NewRunValues,
@@ -45,11 +48,27 @@ describe("newRunSchema", () => {
 describe("new run defaults", () => {
   const chosen = { robot: "arm-1", session: "s1", sourceKeys: ["robot-data/capture/arm-1/s1/a.mp4"] };
 
-  it("prefills a real prompt and the preset seed, so the first submit succeeds", () => {
-    const values = { ...newRunDefaults(2025), ...chosen };
-    expect(values.variations[0].seed).toBe("2025");
-    expect(values.variations[0].prompt.trim()).not.toBe("");
-    expect(newRunSchema.safeParse(values).success).toBe(true);
+  it("starts with an empty prompt and seed, so nothing is submitted the user did not type", () => {
+    const values = { ...newRunDefaults(), ...chosen };
+    expect(values.variations).toEqual([{ prompt: "", negativePrompt: "", seed: "" }]);
+    expect(newVariation()).toEqual({ prompt: "", negativePrompt: "", seed: "" });
+    const result = newRunSchema.safeParse(values);
+    expect(result.success).toBe(false);
+    const messages = result.error?.issues.map((i) => i.message);
+    expect(messages).toContain("Describe the variation");
+    expect(messages).toContain("Seed must be a whole number from 0 to 2147483647");
+  });
+
+  it("guides with placeholders: an example prompt and the preset seed", () => {
+    expect(PROMPT_PLACEHOLDER).toBe("The same two robot arms folding blue fabric, under warm evening light");
+    expect(seedPlaceholder(2025)).toBe("2025");
+    expect(seedPlaceholder(7)).toBe("7");
+    expect(seedPlaceholder()).toBe("2025");
+  });
+
+  it("accepts the run once the user types a prompt and seed", () => {
+    const variations = [{ prompt: PROMPT_PLACEHOLDER, negativePrompt: "", seed: seedPlaceholder(2025) }];
+    expect(newRunSchema.safeParse({ ...newRunDefaults(), ...chosen, variations }).success).toBe(true);
   });
 
   it("states the seed rule, not just its type", () => {

@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { devOrigins } from "./src/lib/dev-origins";
+
 // Allow `next/image` to optimize remote previews coming from Backblaze B2.
 // Presigned download URLs use the bucket-specific S3 hostname pattern:
 //   <bucket>.s3.<region>.backblazeb2.com    (path-style and virtual-host)
@@ -8,13 +10,12 @@ import type { NextConfig } from "next";
 // without per-deployment tweaks.
 //
 // allowedDevOrigins: `next dev` only serves /_next scripts and the HMR socket
-// to localhost by default, so a page opened at 127.0.0.1 or at the Network URL
-// it prints rendered but never hydrated. Loopback and private-network (RFC 1918)
-// hosts are allowed; scripts/dev.sh opens the API's dev CORS to the same set.
-const PRIVATE_172 = Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*.*`);
-
+// to localhost by default, so a page opened at 127.0.0.1 rendered but never
+// hydrated. Private-network hosts are added only with the explicit
+// DEV_ALLOW_PRIVATE_NETWORK=1 opt-in (see src/lib/dev-origins.ts), the same
+// switch scripts/dev-network.mjs uses for the API's dev CORS and the bind host.
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["127.0.0.1", "10.*.*.*", "192.168.*.*", ...PRIVATE_172],
+  allowedDevOrigins: devOrigins(process.env.DEV_ALLOW_PRIVATE_NETWORK),
   transpilePackages: ["@cosmos-transfer-synthetic-robot-data/shared"],
   images: {
     remotePatterns: [

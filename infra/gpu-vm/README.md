@@ -28,7 +28,7 @@ A GPU host bills while it runs; destroy it when you are done.
 git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
 cd cosmos-transfer-synthetic-robot-data
 HF_TOKEN=<token> pnpm gpu:setup   # first run creates the env file and stops: add your B2 keys, run it again
-pnpm dev                          # web :3000, API :8000, both bound to localhost
+pnpm dev                          # web :3000 and API :8000, both bound to 127.0.0.1
 ```
 
 `pnpm gpu:setup` (`scripts/gpu-setup.mjs`) is idempotent; rerun it at any time.

@@ -48,27 +48,26 @@ Each MP4 also carries `synthetic=true`, `ai_generated=true` and its `run_id`, `c
 | Item | Result |
 |---|---|
 | Hardware | NVIDIA A100 80GB PCIe, 12 vCPU, 120 GB RAM, Ubuntu 22.04, driver 580.95.05 |
-| Setup | `pnpm gpu:setup` took 3 min 48 s on a fresh host (toolchain installed beforehand) |
-| Code / model | cosmos-transfer2.5 `45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` (v1.5.4), Cosmos-Transfer2.5-2B `b67b64abda3801a9aceddbff2bdb86126c06db74` |
+| Setup | `pnpm gpu:setup`: 3 min 48 s on a fresh host (toolchain preinstalled) |
+| Code / model | cosmos-transfer2.5 v1.5.4 and Cosmos-Transfer2.5-2B at the revisions under [License](#license) |
 | Input / output | 640x480, 30 fps, 121 frames, 4.03 s (input resolution kept) |
 | Peak GPU memory | 59,969 MiB of 81,920 MiB (`nvidia-smi`, 500 ms sampling) |
-| Generation time | 1,093.95 s for the whole Cosmos subprocess: model and guardrail load plus 35 sampling steps (sampling alone is about 8.6 min in an earlier measurement at about 14.7 s/step) |
-| Run wall time | 1,180.1 s for one clip: staging, control, generation and upload |
-| Cost per clip | about $0.79 on a $2.397/h host (1,180.1 s of run wall time) |
+| Generation time | 1,093.95 s for the whole Cosmos subprocess: mostly one-time model and guardrail load; denoising was about 8.6 min per clip (35 steps at about 14.7 s/step, an earlier trial on the same hardware) |
+| Run wall time | 1,180.1 s for one clip, staging to upload |
 
-`pnpm test:live:gpu` repeats this measurement on your host and writes it to `.local/gpu-validation.json`.
+`pnpm test:live:gpu` repeats this measurement on your host.
 
-On the same host, replaying that clip reproduced it closely but not bit-for-bit: the replay run completed with the guardrail passed, the video stream hash differed, and the mean absolute pixel difference was 0.68 on a 0-255 scale. A release of the run published and verified against B2 (`ok: true`, 3 objects checked).
+Replaying that clip on the same host reproduced it closely, not bit-for-bit (mean absolute pixel difference 0.68 of 255, guardrail passed). Its release verified against B2 (`ok: true`, 3 objects).
 
 ## Why Backblaze B2
 
-A synthetic dataset is only as trustworthy as its paper trail. B2 keeps the source captures, the control videos, the generated clips, the manifests and every release in one bucket, so the whole chain is a few `get_object` calls away and a release can be re-verified byte for byte at any time. Releases are server-side copies (`copy_object`), so publishing never re-uploads video, and B2's pricing keeps an ever-growing archive of runs and versions affordable.
+A synthetic dataset is only as trustworthy as its paper trail. B2 keeps captures, controls, clips, manifests and releases in one bucket, so any release can be re-verified byte for byte. Releases are server-side copies (`copy_object`), so publishing never re-uploads video, and B2's pricing keeps a growing archive of runs and versions affordable.
 
 ## Quick start
 
 Needs Node 20+, pnpm 10+, Python 3.12 and a B2 bucket with an application key ([docs/setup-b2.md](docs/setup-b2.md)).
 
-`pnpm run setup` installs the dependencies and the API venv and creates the repo-root env file, where you add your B2 keys. Run `pnpm fixtures:fetch` after the keys are in: it seeds the pinned fixture clip into your bucket. `pnpm dev` serves the app at http://localhost:3000 (127.0.0.1 and the printed Network URL work too).
+`pnpm run setup` installs dependencies and creates the repo-root env file for your B2 keys; then `pnpm fixtures:fetch` seeds the pinned fixture clip into your bucket. `pnpm dev` serves the app at http://localhost:3000 (or http://127.0.0.1:3000), bound to this machine only.
 
 ```bash
 git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
@@ -78,20 +77,20 @@ pnpm fixtures:fetch
 pnpm dev
 ```
 
-Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip (the prompt and seed come pre-filled), and the run completes in seconds with placeholder clips that are staged, labeled, traced and publishable exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a 4 s 640x480 clip takes about 20 minutes on an A100 (see [Limits](#limits)).
+Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip, type a prompt and seed (the placeholders show an example), and the run completes in seconds with placeholder clips handled exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a first 4 s 640x480 clip takes about 20 minutes on an A100, mostly one-time model load (see [Limits](#limits)).
 
-The step-by-step main workflow, from a fresh clone to a verified release, is in [docs/walkthrough.md](docs/walkthrough.md).
+Step by step, from clone to verified release: [docs/walkthrough.md](docs/walkthrough.md).
 
-Expected output: a run under `robot-data/synthetic/<run>/` with `controls/`, `clips/`, `manifest.jsonl` and `logs/`; after **Publish release**, `robot-data/releases/<dataset>/v1/` with `_SUCCESS.json`. To clean up, delete unpublished runs from their page. To remove everything (releases included), delete only the prefix, never the bucket: `b2 rm --recursive --versions b2://<bucket>/robot-data/` ([B2 CLI](https://www.backblaze.com/docs/cloud-storage-command-line-tools)), or the `robot-data/` folder in the B2 web console.
+Expected output: a run under `robot-data/synthetic/<run>/` (`controls/`, `clips/`, `manifest.jsonl`, `logs/`); after **Publish release**, `robot-data/releases/<dataset>/v1/` with `_SUCCESS.json`. To remove everything, delete only the prefix, never the bucket: `b2 rm --recursive --versions b2://<bucket>/robot-data/` ([B2 CLI](https://www.backblaze.com/docs/cloud-storage-command-line-tools)).
 
 ## When to use it
 
-Use it when a small set of real robot captures has to become a larger training set and every synthetic clip must stay auditable: which capture, which control, which prompt and seed, which exact model. It fits one GPU and one writer per bucket prefix. It does not train or fine-tune, schedule multi-GPU batches, use control types other than Canny edge, or run Isaac Sim; the guardrails cannot be disabled.
+Use it when a few real robot captures must become a larger training set and every synthetic clip must stay auditable: capture, control, prompt, seed and exact model. It fits one GPU and one writer per bucket prefix. It does not train, schedule multi-GPU batches, use controls other than Canny edge, or run Isaac Sim; the guardrails cannot be disabled.
 
 ## Limits
 
-- The generation preset is fixed: edge threshold `medium`, control weight 1.0, guidance 3, 35 steps, 93-frame chunks, input resolution kept. It was measured on one 4 s 640x480 fixture clip.
-- The "about 20 minutes per clip on an A100" figure (1,180 s measured, including model and guardrail load) holds for that clip size. Longer or larger clips take proportionally longer and need more GPU memory.
+- The generation preset is fixed: edge threshold `medium`, control weight 1.0, guidance 3, 35 steps, 93-frame chunks, input resolution kept.
+- The "about 20 minutes on an A100" figure (1,180 s measured for one clip) is mostly one-time model and guardrail load; denoising was about 8.6 min per clip, so extra clips in the same run cost far less. Longer or larger clips take longer and need more GPU memory.
 - Generation is CUDA-only; other machines run the stub generator.
 - One GPU, one job at a time: runs queue in one in-process worker.
 
@@ -99,9 +98,9 @@ Use it when a small set of real robot captures has to become a larger training s
 
 **What does it need to run?** The stub path needs only a laptop and a B2 bucket. Real generation needs one NVIDIA GPU with driver 570.124.06 or newer and a Hugging Face token from an account that accepted the gated NVIDIA model terms.
 
-**What does it store in B2, and how do I delete it?** Captures, runs and releases under `DATA_PREFIX` (default `robot-data/`). Runs delete from their page; releases are immutable in the app, so use the prefix-scoped cleanup command under [Quick start](#quick-start).
+**What does it store in B2, and how do I delete it?** Everything lives under `DATA_PREFIX` (default `robot-data/`). Runs delete from their page; releases are immutable in the app, so use the cleanup command under [Quick start](#quick-start).
 
-**Why did my run fail at "generating"?** Usually preflight: `COSMOS_SMOKE` is set, `COSMOS_TRANSFER_DIR` is not at the pinned commit, or a pinned snapshot is missing. The run page lists every reason; rerun `pnpm gpu:setup`.
+**Why did my run fail at "generating"?** Usually preflight (`COSMOS_SMOKE` set, wrong checkout, missing snapshot); the run page lists the reasons. Rerun `pnpm gpu:setup`.
 
 **How do I use my own captures?** `pnpm data seed-capture --robot <robot> --session <session> --file clip.mp4 --source "<origin>" --license <license>`, then start a run from the UI.
 
@@ -124,11 +123,11 @@ Use it when a small set of real robot captures has to become a larger training s
 _This app does not ship a one-click deploy button._
 <!-- gen:end readme-deploy-button -->
 
-Full documentation: [docs/index.md](docs/index.md). Related samples: [wan-video-generation-archive](https://github.com/backblaze-b2-samples/wan-video-generation-archive) (generated video with prompts and seeds), [aistore-b2-cosmos-video-curation](https://github.com/backblaze-b2-samples/aistore-b2-cosmos-video-curation), [mujoco-rollout-dataset](https://github.com/backblaze-b2-samples/mujoco-rollout-dataset), [carla-sensor-data-lake](https://github.com/backblaze-b2-samples/carla-sensor-data-lake). Built from the B2 vibe-coding starter kit.
+Full documentation: [docs/index.md](docs/index.md). Related samples: [wan-video-generation-archive](https://github.com/backblaze-b2-samples/wan-video-generation-archive), [aistore-b2-cosmos-video-curation](https://github.com/backblaze-b2-samples/aistore-b2-cosmos-video-curation), [mujoco-rollout-dataset](https://github.com/backblaze-b2-samples/mujoco-rollout-dataset), [carla-sensor-data-lake](https://github.com/backblaze-b2-samples/carla-sensor-data-lake). Built from the B2 vibe-coding starter kit.
 
 ## License
 
-Code: [MIT](LICENSE). The repository license does not cover the model weights; the NVIDIA Open Model License applies and requires the guardrails to stay enabled. Every release manifest records `model_license` per clip. Anyone training on a Cosmos-generated release inherits the NVIDIA Open Model License terms, including the "Built on NVIDIA Cosmos" attribution its `_SUCCESS.json` records.
+Code: [MIT](LICENSE). Model weights are under the NVIDIA Open Model License, which requires the guardrails to stay enabled. Each manifest records `model_license` per clip; training on a Cosmos-generated release inherits those terms, including the "Built on NVIDIA Cosmos" attribution in its `_SUCCESS.json`.
 
 | Component | Revision | License |
 |---|---|---|
@@ -141,4 +140,4 @@ Code: [MIT](LICENSE). The repository license does not cover the model weights; t
 | google/siglip-so400m-patch14-384 | `9fdffc58afc957d1a03a25b10dba0329ab15c2a3` | Apache-2.0 |
 | google/siglip2-so400m-patch16-naflex | `cc24074f717b612951c2dead130904ab9b65a81e` | Apache-2.0 |
 
-Fixture: `assets/robot_example/robot_input.mp4` from cosmos-transfer2.5 at the pinned commit (Apache-2.0), committed as `examples/cosmos-fixture-clip/robot_input.mp4` (license and source in [ASSETS.md](ASSETS.md)); `pnpm fixtures:fetch` downloads the same clip and verifies it by SHA-256. boto3, OpenCV, imageio-ffmpeg and the FFmpeg binary it bundles: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The fixture clip (Apache-2.0, from cosmos-transfer2.5) is committed under `examples/cosmos-fixture-clip/` ([ASSETS.md](ASSETS.md)). Other dependencies: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

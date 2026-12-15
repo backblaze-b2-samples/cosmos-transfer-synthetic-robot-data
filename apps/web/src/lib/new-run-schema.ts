@@ -29,18 +29,22 @@ export const newRunSchema = z.object({
 
 export type NewRunValues = z.infer<typeof newRunSchema>;
 
-/** A real starting prompt (matches the bundled fabric-folding captures), not a placeholder. */
-export const DEFAULT_PROMPT =
-  "The same two robot arms folding blue fabric, under warm evening light";
+/** Example shown as the prompt placeholder (matches the bundled fabric-folding captures); never a value. */
+export const PROMPT_PLACEHOLDER = "The same two robot arms folding blue fabric, under warm evening light";
 
-/** A ready-to-submit variation; the seed comes from the API preset (`default_seed`). */
-export function newVariation(defaultSeed?: number) {
-  return { prompt: DEFAULT_PROMPT, negativePrompt: "", seed: defaultSeed === undefined ? "" : String(defaultSeed) };
+/** Seed placeholder: the API preset's `default_seed` when known. */
+export function seedPlaceholder(defaultSeed?: number): string {
+  return String(defaultSeed ?? 2025);
 }
 
-/** Initial form values: only the captures are left to choose. */
-export function newRunDefaults(defaultSeed?: number): NewRunValues {
-  return { name: "", robot: "", session: "", sourceKeys: [], variations: [newVariation(defaultSeed)] };
+/** An empty variation: prompt and seed are typed by the user, guided by placeholders. */
+export function newVariation() {
+  return { prompt: "", negativePrompt: "", seed: "" };
+}
+
+/** Initial form values: everything empty, one variation row. */
+export function newRunDefaults(): NewRunValues {
+  return { name: "", robot: "", session: "", sourceKeys: [], variations: [newVariation()] };
 }
 
 /** "Use these settings" from an existing run: inputs only, never its outputs. */

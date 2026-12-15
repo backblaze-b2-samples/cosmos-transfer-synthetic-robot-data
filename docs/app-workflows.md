@@ -16,7 +16,7 @@ User journeys inside the application.
 
 - User clicks "New run" (or "Use these settings" on an existing run, which opens the form pre-filled with that run's inputs: robot, session, checked source clips and variations)
 - Picks a robot, then a session (selectors filled from `/captures`), then 1 to 8 source clips (checkboxes). A robot with one session gets it picked, and a session with one usable clip gets it ticked
-- Adds 1 to 4 variations: prompt, optional negative prompt (empty = upstream default), seed (a whole number from 0 to 2147483647). The form starts pre-filled for a safe first run: one variation with a real prompt and the preset seed (2025), so picking a capture is enough to submit
+- Adds 1 to 4 variations: prompt, optional negative prompt (empty = upstream default), seed (a whole number from 0 to 2147483647). The form starts with one empty variation; the prompt and seed placeholders show an example (the fabric-folding prompt and the preset seed, 2025), and an empty prompt or seed is refused with the rule under the field
 - The fixed preset is shown read-only: Canny edge `medium` (100/200), weight 1.0, guidance 3, 35 steps, input resolution kept, and the active generator's code pin. With Cosmos the card says guardrails are always on; with the stub it says no model runs and guardrails do not apply, and shows code `stub-v1` (what stub runs record)
 - With the stub generator active, a notice says the run takes seconds and produces placeholder clips
 - "Start run" sits in a bar pinned to the bottom of the window, so it stays in view on the long form

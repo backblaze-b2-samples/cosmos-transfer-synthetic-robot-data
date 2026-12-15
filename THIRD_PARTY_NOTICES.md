@@ -4,8 +4,11 @@ Built on NVIDIA Cosmos. Generation uses NVIDIA Cosmos-Transfer2.5 models, licens
 
 This repository's own code is MIT-licensed ([LICENSE](LICENSE)). The components
 below are not part of that license. Model weights are downloaded from
-`huggingface.co` at their pinned revisions on the GPU host; nothing from the
-upstream repositories is copied into this repository.
+`huggingface.co` at their pinned revisions on the GPU host, and the upstream
+code is cloned there, not vendored. The only upstream file committed here is
+the fixture clip `examples/cosmos-fixture-clip/robot_input.mp4` (Apache-2.0),
+shipped with a copy of that license in `examples/cosmos-fixture-clip/LICENSE`;
+see [ASSETS.md](ASSETS.md).
 
 | item | license | source | note |
 |---|---|---|---|
