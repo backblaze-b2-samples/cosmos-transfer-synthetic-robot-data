@@ -9,11 +9,13 @@ A GPU host bills while it runs; destroy it when you are done.
 
 ## 1. Host requirements
 
+The bootstrap script in section 2 installs the toolchain (git, git-lfs, ffmpeg,
+build tools, Python 3.12, Node 20, pnpm 10 and [uv](https://docs.astral.sh/uv/)).
+You provide what a script cannot:
+
 - Ubuntu 22.04 (the reference host), one NVIDIA GPU: tested on an 80 GB A100
   (peak about 60 GB at the reference preset)
 - NVIDIA driver **>= 570.124.06** (upstream requirement; the script checks it)
-- `git`, Node 20+ with pnpm 10+, Python 3.12, and
-  [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`)
 - Disk for the Hugging Face snapshots and the upstream venv (the Cosmos-Reason1-7B
   text encoder and the guardrail models are the largest downloads)
 - A Hugging Face read token (`HF_TOKEN`) from an account that accepted the terms
@@ -27,9 +29,26 @@ A GPU host bills while it runs; destroy it when you are done.
 ```bash
 git clone https://github.com/backblaze-b2-samples/cosmos-transfer-synthetic-robot-data
 cd cosmos-transfer-synthetic-robot-data
-HF_TOKEN=<token> pnpm gpu:setup   # first run creates the env file and stops: add your B2 keys, run it again
-pnpm dev                          # web :3000 and API :8000, both bound to 127.0.0.1
+HF_TOKEN=<token> sudo -E bash infra/gpu-vm/bootstrap.sh   # first run creates the env file and stops: add your B2 keys
+HF_TOKEN=<token> sudo -E bash infra/gpu-vm/bootstrap.sh   # run it again after filling in the B2 keys
+pnpm dev                                                  # web :3000 and API :8000, both bound to 127.0.0.1
 ```
+
+`infra/gpu-vm/bootstrap.sh` is plain bash so that it runs before pnpm exists. It
+refuses anything but Ubuntu 22.04, installs only what is missing, and is safe to
+rerun. It then runs `pnpm gpu:setup` as the user who ran `sudo`, passing
+`HF_TOKEN` through the environment without printing it. It does not install the
+NVIDIA driver and never touches the env file. Pass `--prereqs-only` to install
+the toolchain and stop before `pnpm gpu:setup`.
+
+If you already have a filled env file on your machine, copy it to the repository
+root on the host with `scp` before the first run. Setup keeps an existing env
+file, so it skips the B2 stop; it rewrites only `GENERATOR`,
+`COSMOS_TRANSFER_DIR` and `HF_HOME`.
+
+`HF_TOKEN` is needed only during setup, to download the pinned snapshots.
+Generation runs offline (`HF_HUB_OFFLINE=1`, see below), so the token does not
+need to stay on the host.
 
 `pnpm gpu:setup` (`scripts/gpu-setup.mjs`) is idempotent; rerun it at any time.
 It:

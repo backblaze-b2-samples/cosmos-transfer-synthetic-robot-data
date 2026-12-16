@@ -101,7 +101,7 @@ pnpm fixtures:fetch
 pnpm dev
 ```
 
-Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip, type a prompt and seed, and the run completes in seconds with placeholder clips handled exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (`pnpm gpu:setup`); a first 4 s clip takes about 20 minutes on an A100, mostly model load (see [Limits](#limits)).
+Without a CUDA GPU the API uses the **stub generator**: open **New run**, pick `fixture-arms / fabric-01` and its clip, type a prompt and seed, and the run completes in seconds with placeholder clips handled exactly like model output. For real Cosmos-Transfer2.5 generation, prepare a GPU host with [infra/gpu-vm/README.md](infra/gpu-vm/README.md) (on a fresh Ubuntu 22.04 host, `HF_TOKEN=<token> sudo -E bash infra/gpu-vm/bootstrap.sh` installs the toolchain and runs `pnpm gpu:setup`); a first 4 s clip takes about 20 minutes on an A100, mostly model load (see [Limits](#limits)).
 
 Step by step, from clone to verified release: [docs/walkthrough.md](docs/walkthrough.md).
 
