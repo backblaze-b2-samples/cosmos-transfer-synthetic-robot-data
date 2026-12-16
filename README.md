@@ -52,9 +52,11 @@ app's own features instead of rebuilding the same shell. Storage is
 
 ## Results
 
-**Generated clip**: a 4 s Cosmos-Transfer2.5-2B variation of the fixture capture (seed 2025, guardrail passed), tagged `synthetic=true` in its MP4 container.
+**Input vs. generated clip**: the fixture capture (left) next to a 4 s Cosmos-Transfer2.5-2B variation of it (right, seed 2025, guardrail passed). The generated MP4 is tagged `synthetic=true` in its container.
 
-[![Frame from the generated synthetic clip of two robot arms handling blue fabric on a couch](docs/images/result-generated-clip.png)](docs/media/cosmos-generated-clip.mp4)
+![Side-by-side animation: the input capture of two robot arms handling blue fabric on a couch on the left, and the Cosmos-Transfer2.5 generated variation with different lighting and textures on the right](docs/media/cosmos-input-vs-output.gif)
+
+Full-quality files: [generated clip (MP4)](docs/media/cosmos-generated-clip.mp4) and [side-by-side comparison (MP4)](docs/media/cosmos-input-vs-output.mp4). Download them to play; GitHub does not stream repository MP4 files.
 
 Every clip in a release traces back to the real capture it came from:
 
