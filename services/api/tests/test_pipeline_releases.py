@@ -33,6 +33,18 @@ class BlockedCosmos(PassingCosmos):
         return out
 
 
+class VideoBlockedCosmos(PassingCosmos):
+    """The second variation passes its prompt checks, then the video guardrail blocks it."""
+
+    def generate(self, jobs, work_dir, on_clip_start=None):
+        out = super().generate(jobs, work_dir, on_clip_start)
+        out.log_text = (f"Processing sample {jobs[0].clip_id}\n{LOG_PASS_PROMPT}\n{LOG_PASS_VIDEO}\n"
+                        f"Processing sample {jobs[1].clip_id}\n{LOG_PASS_PROMPT}\n"
+                        "Exception: Guardrail blocked video2world generation.\n")
+        out.exit_code = 1
+        return out
+
+
 def request(seeded, n_sources=1, seeds=(1, 2)) -> CreateRunRequest:
     return CreateRunRequest(name="t", robot="arm-1", session="s1",
                             source_keys=[c.key for c in seeded[:n_sources]],
@@ -61,6 +73,15 @@ def test_cosmos_like_run_records_passed(seeded, memstore):
     record = runs.create_run(request(seeded), generator=PassingCosmos())
     assert record.status == "complete", record.error
     assert {e.guardrail for e in record.entries} == {"passed"}
+
+
+def test_video_block_of_one_variation_names_it_and_fails_the_whole_run(seeded, memstore):
+    record = runs.create_run(request(seeded, seeds=(1, 2)), generator=VideoBlockedCosmos())
+    assert record.status == "failed"
+    assert 'the video guardrail blocked clip ' in record.error
+    assert '(seed 2, prompt "p2")' in record.error and "seed 1" not in record.error
+    assert "(its prompt passed)" in record.error
+    assert not [k for k in memstore.objects if k.startswith(keys.run_prefix(record.run_id) + "clips/")]
 
 
 def test_guardrail_block_fails_run_before_any_clip_is_written(seeded, memstore):

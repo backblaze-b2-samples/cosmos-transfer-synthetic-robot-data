@@ -100,6 +100,8 @@ One capture can yield several clips. On the run page click "Use these settings",
 
 - The new run's `manifest.jsonl` has one line per clip.
 
+On a GPU host this run takes longer than step 4: about 20 minutes for the first variation (mostly one-time model and guardrail load, see [Limits](../README.md#limits)) and about 9 more for the second. If a guardrail blocks one variation, the run fails as a whole and the error names it; start a new run with a different seed for that variation.
+
 ## 7. Publish the run as a release
 
 Publishing copies the clips and controls inside B2 (no video is re-uploaded) into a versioned prefix and writes `_SUCCESS.json` last. On the second run's page click "Publish release", type `robot-fabric-synthetic` in "Dataset", and click "Publish".

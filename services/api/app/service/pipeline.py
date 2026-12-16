@@ -140,7 +140,8 @@ def execute(store: ObjectStore, gen: Generator, run_id: str) -> RunRecord:
 
         outcome = gen.generate([j for j, _ in jobs], work / "generated", clip_started)
         run_store.save_log(store, run_id, outcome.log_text)
-        guard = guardrail.evaluate(gen.kind, outcome, [j.clip_id for j, _ in jobs])
+        guard = guardrail.evaluate(gen.kind, outcome, [j.clip_id for j, _ in jobs],
+                                   {j.clip_id: (j.seed, j.prompt) for j, _ in jobs})
 
         record = _save(store, record, status="labeling")
         labeled = [_label(gen, record, job, clip, controls[clip.key], outcome, guard, work)
