@@ -113,3 +113,83 @@ def test_stub_is_not_applicable_but_still_needs_outputs():
 def test_split_by_clip_ignores_unknown_names():
     log = "Processing sample zz\nx\nProcessing sample c1\ny\n"
     assert split_by_clip(log, ["c1"]) == {"c1": "Processing sample c1\ny"}
+
+
+# Per-clip diagnosis. The block lines are the exact strings the pinned
+# cosmos_transfer2/inference.py writes (see config/cosmos.py).
+PROMPT_BLOCK = "CRITICAL Guardrail blocked generation. Prompt: some prompt\n"
+NEGATIVE_BLOCK = "CRITICAL Guardrail blocked generation. Negative prompt: some negative\n"
+VIDEO_BLOCK = ("Running guardrail check on video...\nTraceback (most recent call last):\n"
+               "Exception: Guardrail blocked video2world generation.\n")
+
+
+def gate_message(log: str, clips=("c1", "c2"), code=1, **kwargs) -> str:
+    with pytest.raises(GuardrailError) as raised:
+        evaluate("cosmos", outcome(log, clips=clips, code=code), list(clips), **kwargs)
+    return raised.value.detail
+
+
+def video_blocked_log() -> str:
+    """c1 passes everything; c2 passes both prompt checks, then the video guardrail blocks."""
+    return (good_log(("c1",)) + "[2/2] Processing sample c2\n" + LOG_PASS_PROMPT + "\n"
+            "Passed guardrail on negative prompt\n" + VIDEO_BLOCK)
+
+
+def test_video_block_after_prompt_pass_names_the_video_guardrail():
+    msg = gate_message(video_blocked_log(), clips=("c1", "c2"))
+    assert "the video guardrail blocked clip c2 after generation (its prompt passed)" in msg
+    assert "change the seed or prompt of that variation and start a new run" in msg
+    # The old message claimed the prompt line was missing too, and never named the stage.
+    assert "prompt and video" not in msg and "prompt guardrail pass" not in msg
+    assert "c1" not in msg
+
+
+def test_prompt_block_names_the_prompt_guardrail():
+    log = good_log(("c1",)) + "[2/2] Processing sample c2\n" + PROMPT_BLOCK
+    msg = gate_message(log)
+    assert "the prompt guardrail blocked clip c2 before generation" in msg
+    assert "change the prompt of that variation and start a new run" in msg
+    assert "video guardrail" not in msg
+
+
+def test_negative_prompt_block_names_the_negative_prompt():
+    log = good_log(("c1",)) + "[2/2] Processing sample c2\n" + LOG_PASS_PROMPT + "\n" + NEGATIVE_BLOCK
+    msg = gate_message(log)
+    assert "the negative prompt guardrail blocked clip c2 before generation" in msg
+    assert "change the negative prompt of that variation and start a new run" in msg
+
+
+def test_missing_clip_section_says_the_clip_was_not_processed():
+    msg = gate_message(good_log(("c1",)), code=0)
+    assert "clip c2 has no log section" in msg and "c1" not in msg
+
+
+def test_only_the_missing_check_is_named():
+    only_video = "Processing sample c1\n" + LOG_PASS_PROMPT + "\n"
+    assert "clip c1 lacks the video guardrail pass line" in gate_message(only_video, ("c1",), 0)
+    only_prompt = "Processing sample c1\n" + LOG_PASS_VIDEO + "\n"
+    assert "clip c1 lacks the prompt guardrail pass line" in gate_message(only_prompt, ("c1",), 0)
+    neither = "Processing sample c1\nunrelated\n"
+    assert "clip c1 lacks the prompt and video guardrail pass lines" in gate_message(
+        neither, ("c1",), 0)
+
+
+def test_message_shows_which_variation_was_blocked():
+    msg = gate_message(video_blocked_log(), variations={"c1": (7, "first"), "c2": (99, "blue fabric")})
+    assert 'clip c2 (seed 99, prompt "blue fabric")' in msg and "first" not in msg
+
+
+def test_long_prompt_is_shortened_in_the_message():
+    msg = gate_message(video_blocked_log(), variations={"c2": (99, "word " * 40)})
+    assert "..." in msg and len(msg) < 400
+
+
+def test_unattributed_block_line_still_fails_the_gate():
+    # A block line outside every clip section cannot be pinned to a stage.
+    msg = gate_message("CRITICAL Guardrail blocked generation. Prompt: x\n" + good_log(), code=0)
+    assert "a guardrail blocked generation" in msg
+
+
+def test_stub_failure_message_is_unchanged():
+    with pytest.raises(GuardrailError, match="no output for clip"):
+        evaluate("stub", outcome("", clips=()), ["c1"])

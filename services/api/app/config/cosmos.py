@@ -116,6 +116,12 @@ LOG_SAMPLE_START = "Processing sample "
 LOG_PASS_PROMPT = "Passed guardrail on prompt"
 LOG_PASS_VIDEO = "Passed guardrail on generated video"
 LOG_BLOCKED = "Guardrail blocked"
+# Which stage blocked. Prompt and negative prompt: inference.py lines 216 and 230,
+# logged at critical level and raised. Video: line 327, raised after generation
+# with no log line of its own, so it shows in the traceback.
+LOG_BLOCKED_PROMPT = "Guardrail blocked generation. Prompt:"
+LOG_BLOCKED_NEGATIVE = "Guardrail blocked generation. Negative prompt:"
+LOG_BLOCKED_VIDEO = "Guardrail blocked video2world generation."
 LOG_DISABLED_RE = r"Guardrail checks on \w+ are disabled"
 
 # Upstream env flag that turns guardrails off (cosmos_transfer2/_src/imaginaire/flags.py).

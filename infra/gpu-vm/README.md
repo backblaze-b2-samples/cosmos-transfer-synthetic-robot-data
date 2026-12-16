@@ -118,7 +118,7 @@ pnpm test:live:gpu      # writes .local/gpu-validation.json
 | `COSMOS_SMOKE is set` | unset it in the shell and the env file, then start `pnpm dev` (or the CLI command) again |
 | `... is at commit <x>, expected 45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` | re-clone, or `git -C $COSMOS_TRANSFER_DIR checkout 45c6f0fb4c21d4bed8907a1e153326ad4b6686c0` |
 | `<repo>@<rev> is not in ...` or `refs/main is ...` | rerun `pnpm gpu:setup` with `HF_TOKEN` set |
-| `guardrail gate failed` | read the run's generation log; a blocked prompt needs a different prompt. Guardrails cannot be turned off |
+| `guardrail gate failed` | the message names the clip, its seed and prompt, and the stage: if the prompt (or negative prompt) guardrail blocked it, change that prompt; if the video guardrail blocked it after generation (its prompt passed), change the seed or the prompt of that variation. Then start a new run; the run's generation log has the details. Guardrails cannot be turned off, and a run with several variations fails as a whole when one is blocked |
 | `B2 refused <operation> under '<prefix>'` | the application key is scoped too narrowly; see [docs/setup-b2.md](../../docs/setup-b2.md#scope-the-key) |
 | `offline check failed` at the end of setup | the uv or Hugging Face cache is incomplete; rerun `pnpm gpu:setup` online with `HF_TOKEN` set |
 | `no CUDA GPU` or `COSMOS_TRANSFER_DIR is not set` | run on a GPU host prepared as above, or set `GENERATOR=stub` on a machine without CUDA |
