@@ -4,7 +4,7 @@ Follow these steps from a fresh clone to a published, checksummed dataset releas
 
 ## 1. Set up and start the app
 
-This installs the web app and the API, creates the repo-root env file and starts both services. Create the bucket and key first and put them in that env file: [setup-b2.md](setup-b2.md). Real generation with Cosmos-Transfer2.5, with every guardrail on, needs an NVIDIA GPU host prepared as described in [infra/gpu-vm/README.md](../infra/gpu-vm/README.md) (`pnpm gpu:setup`). On a machine without a CUDA GPU the API uses the stub generator instead: it produces placeholder clips in seconds and every other step below works the same way.
+This installs the web app and the API, creates the repo-root env file and starts both services. Create the bucket and key first and put them in that env file: [setup-b2.md](setup-b2.md). Real generation with Cosmos-Transfer2.5, with every guardrail on, needs an NVIDIA GPU host prepared as described in [infra/gpu-vm/README.md](../infra/gpu-vm/README.md) (`sudo -E bash infra/gpu-vm/bootstrap.sh` on a fresh Ubuntu 22.04 host, which runs `pnpm gpu:setup`). On a machine without a CUDA GPU the API uses the stub generator instead: it produces placeholder clips in seconds and every other step below works the same way.
 
 ```bash
 pnpm run setup
